@@ -300,7 +300,7 @@ export class DispatchPage {
       () => {
         const panel = this.supportPanel()?.nativeElement;
         (
-          panel?.querySelector<HTMLElement>('[data-code], input') ?? panel?.querySelector('button')
+          panel?.querySelector<HTMLElement>('[data-chat], input') ?? panel?.querySelector('button')
         )?.focus();
       },
       { injector: this.injector },

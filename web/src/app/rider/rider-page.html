@@ -30,6 +30,10 @@
   </section>
 }
 
+@if (chatOpen() && thread(); as thread) {
+  <app-rider-chat [thread]="thread" [wide]="panel()" (closed)="closeChat()" />
+}
+
 <p class="sr-only" aria-live="polite">{{ announced() }}</p>
 
 <ng-template #content>
@@ -157,6 +161,20 @@
         @if (confirmError()) {
           <p class="alert" role="alert">{{ confirmError() }}</p>
         }
+        <button
+          #report
+          type="button"
+          class="report"
+          [attr.aria-label]="
+            unread() ? 'Report a problem with this order, new message from dispatch' : null
+          "
+          (click)="openChat()"
+        >
+          @if (unread()) {
+            <span class="unread" aria-hidden="true"></span>
+          }
+          Report a problem with this order
+        </button>
       } @else if (online()) {
         <header class="head" uiSheetPeek>
           <h1 class="title">Waiting for orders near you</h1>

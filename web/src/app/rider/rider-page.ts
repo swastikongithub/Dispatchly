@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -14,12 +15,15 @@ import {
 import { LucideLocateFixed, LucideMapPin, LucideNavigation2, LucidePhone } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ApiClient } from '../core/api/api-client';
 import { DemoSession } from '../core/auth/demo-session';
 import { LiveHub } from '../core/live/live-hub';
+import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { tokens } from '../tokens';
 import { callLink } from '../tracking/tracking-flow';
 import { BottomSheet, Button, Chip, IconButton, Panel, SlideToConfirm } from '../ui';
 import { dropLine, earnedLabel, itemsOf, navigateLink, paymentOf, readyLabel } from './rider-flow';
+import { RiderChat } from './rider-chat';
 import { RiderMap } from './rider-map';
 import { RiderTopBar } from './rider-top-bar';
 import { DeliveryRefused, RiderStore, type RidersBatch, type RiderTaskView } from './rider-store';
@@ -40,7 +44,8 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
 /**
  * The rider app `/rider` (PLAN.md §5.4, designs/html/rider.html): the dark map, today's earnings,
  * the Online switch and a sheet (a floating panel on desktop) with the current task: the pickup
- * step as designed, then the drop step (§5.5), each confirmed with Slide to confirm.
+ * step as designed, then the drop step (§5.5), each confirmed with Slide to confirm. Report a
+ * problem opens the rider's chat with dispatch about the order (RiderChat, §5.5).
  */
 @Component({
   selector: 'app-rider-page',
@@ -55,6 +60,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
     LucidePhone,
     NgTemplateOutlet,
     Panel,
+    RiderChat,
     RiderMap,
     RiderTopBar,
     SlideToConfirm,
@@ -70,10 +76,13 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
 export class RiderPage {
   protected readonly store = inject(RiderStore);
   private readonly session = inject(DemoSession);
+  private readonly api = inject(ApiClient);
+  private readonly injector = inject(Injector);
   private readonly topBar = viewChild.required('topBar', { read: ElementRef<HTMLElement> });
   private readonly sheetRef = viewChild(BottomSheet);
   private readonly slider = viewChild(SlideToConfirm);
   private readonly codeField = viewChild<ElementRef<HTMLInputElement>>('codeField');
+  private readonly reportLink = viewChild<ElementRef<HTMLElement>>('report');
   protected readonly map = viewChild.required(RiderMap);
 
   protected readonly panel = signal(matchMedia(PANEL_LAYOUT).matches);
@@ -121,6 +130,15 @@ export class RiderPage {
   protected readonly code = signal('');
   protected readonly wrongCode = signal(false);
   protected readonly shaking = signal(false);
+  private readonly taskCode = computed(() => this.task()?.code ?? null);
+  /** The rider's chat with dispatch about the current order. */
+  protected readonly thread = computed(() => {
+    const code = this.taskCode();
+    return code ? new SupportThread(this.api, code, 'Rider') : null;
+  });
+  protected readonly chatOpen = signal(false);
+  /** Dispatch wrote while the chat wasn't open: Report a problem shows a dot until it is. */
+  protected readonly unread = signal(false);
   /** The last key change, for screen readers. */
   protected readonly announced = signal('');
 
@@ -196,6 +214,7 @@ export class RiderPage {
         await connection.invoke('JoinRider');
         await connection.invoke('JoinPublic');
         await this.store.load();
+        if (this.chatOpen()) void this.thread()?.load();
       },
       onUnauthorized: () => this.session.expire(),
     });
@@ -203,6 +222,9 @@ export class RiderPage {
     hub.on('task:assigned', onTask);
     hub.on('task:changed', onTask);
     hub.on('riders:batch', (batch: RidersBatch) => this.store.onBatch(batch));
+    // The public group's city numbers: not shown here, handled so SignalR doesn't warn of them.
+    hub.on('stats:changed', () => {});
+    hub.on('support:message', (message: SupportMessage) => this.onSupport(message));
     void this.session.signIn('Rider').then(
       () => hub.start(),
       () => void hub.start(),
@@ -263,6 +285,27 @@ export class RiderPage {
     }
   }
 
+  protected openChat(): void {
+    this.unread.set(false);
+    this.chatOpen.set(true);
+  }
+
+  /** Back to the task, with focus on Report a problem. */
+  protected closeChat(): void {
+    this.chatOpen.set(false);
+    afterNextRender(() => this.reportLink()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private onSupport(message: SupportMessage): void {
+    const thread = this.thread();
+    if (!thread || message.code !== thread.code) return;
+    thread.add(message);
+    if (message.sender === 'Dispatcher' && !this.chatOpen()) {
+      this.unread.set(true);
+      this.announced.set('New message from dispatch');
+    }
+  }
+
   protected setCode(value: string): void {
     const digits = value.replace(/\D/g, '').slice(0, 4);
     this.code.set(digits);
@@ -281,6 +324,11 @@ export class RiderPage {
   }
 
   private onStep(newTask: boolean): void {
+    // The chat is about one order; another one, or none, closes it.
+    if (newTask || !this.task()) {
+      this.chatOpen.set(false);
+      this.unread.set(false);
+    }
     this.code.set('');
     this.wrongCode.set(false);
     this.confirmError.set('');

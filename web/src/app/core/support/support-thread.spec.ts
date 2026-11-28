@@ -59,6 +59,30 @@ describe('SupportThread', () => {
     expect(thread.messages().map((m) => m.sender)).toEqual(['Customer', 'Automatic']);
   });
 
+  it('reads and writes the rider’s chat with dispatch, apart from the customer’s', async () => {
+    const rider = new SupportThread(api as unknown as ApiClient, 'DL-4817', 'Rider');
+    const theirs = { ...message(1, 'Rider'), party: 'Rider' as const };
+    const loading = rider.load();
+    expect(api.get).toHaveBeenCalledWith('/api/v1/orders/{code}/support/rider', {
+      path: { code: 'DL-4817' },
+    });
+    reply(got, [theirs]);
+    await loading;
+
+    rider.add(message(2, 'Dispatcher'));
+    thread.add(theirs);
+    expect(rider.messages().map((m) => m.id)).toEqual([1]);
+    expect(thread.messages()).toEqual([]);
+
+    const sending = rider.send('The café is closed');
+    reply(posted, [theirs]);
+    await sending;
+    expect(api.post).toHaveBeenCalledWith('/api/v1/orders/{code}/support/rider', {
+      path: { code: 'DL-4817' },
+      body: { body: 'The café is closed' },
+    });
+  });
+
   it('rejects when sending fails, and keeps the chat', async () => {
     thread.add(message(1));
     const sending = thread.send('Hello');

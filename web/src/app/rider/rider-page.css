@@ -77,7 +77,6 @@
   font-size: var(--text-screen-title);
   font-weight: var(--text-screen-title--font-weight);
   letter-spacing: var(--text-screen-title--letter-spacing);
-  text-wrap: balance;
 }
 .sub {
   margin: var(--spacing-4) 0 0;
@@ -182,10 +181,6 @@
   letter-spacing: var(--text-delivery-code--letter-spacing);
   font-variant-numeric: tabular-nums;
 }
-.code:focus-visible {
-  outline: var(--focus-width) solid var(--ui-focus);
-  outline-offset: var(--focus-offset);
-}
 .code[aria-invalid='true'] {
   border-color: var(--ui-late);
 }
@@ -208,6 +203,9 @@
 }
 .report {
   align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-6);
   padding: 0;
   border: 0;
   background: none;
@@ -217,9 +215,10 @@
   text-decoration: underline;
   cursor: pointer;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .code.shake {
-    animation: none;
-  }
+/* Dispatch wrote while the chat was closed. */
+.unread {
+  width: var(--spacing-dot-live);
+  height: var(--spacing-dot-live);
+  border-radius: var(--radius-circle);
+  background: var(--ui-accent);
 }

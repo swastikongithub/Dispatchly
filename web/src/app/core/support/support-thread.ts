@@ -4,11 +4,18 @@ import type { Api, ApiClient } from '../api/api-client';
 
 export type SupportMessage = Api['SupportMessageView'];
 export type SupportChat = Api['SupportChat'];
+/** Whose chat with dispatch it is: the customer's or the rider's. */
+export type SupportParty = SupportChat['party'];
+
+/** An order has a chat per party; the inbox has a row for each. */
+export const chatKey = (chat: { code: string; party: SupportParty }) =>
+  `${chat.code} ${chat.party}`;
 
 /**
- * One order's support chat: `GET /orders/{code}/support`, kept current by `support:message` (the
- * customer) or `support:changed` (dispatchers). Messages are only ever added, so whatever arrives
- * is merged by id, in id order (docs/realtime.md, "Recovery").
+ * One order's chat with dispatch: the customer's (`GET /orders/{code}/support`) or the rider's
+ * (`GET /orders/{code}/support/rider`), kept current by `support:message` (the customer or the
+ * rider) or `support:changed` (dispatchers). Messages are only ever added, so whatever arrives is
+ * merged by id, in id order (docs/realtime.md, "Recovery").
  */
 export class SupportThread {
   readonly messages = signal<readonly SupportMessage[]>([]);
@@ -18,13 +25,18 @@ export class SupportThread {
   constructor(
     private readonly api: ApiClient,
     readonly code: string,
+    readonly party: SupportParty = 'Customer',
   ) {}
 
   async load(): Promise<void> {
     if (this.phase() === 'failed') this.phase.set('loading');
     try {
       const path = { code: this.code };
-      this.merge(await firstValueFrom(this.api.get('/api/v1/orders/{code}/support', { path })));
+      const messages =
+        this.party === 'Rider'
+          ? this.api.get('/api/v1/orders/{code}/support/rider', { path })
+          : this.api.get('/api/v1/orders/{code}/support', { path });
+      this.merge(await firstValueFrom(messages));
       this.phase.set('ready');
     } catch {
       // A chat already on screen stays; only a first load can fail.
@@ -35,17 +47,17 @@ export class SupportThread {
   /** Writes to the chat; throws if it couldn't. */
   async send(body: string): Promise<void> {
     const path = { code: this.code };
-    this.merge(
-      await firstValueFrom(
-        this.api.post('/api/v1/orders/{code}/support', { path, body: { body } }),
-      ),
-    );
+    const sent =
+      this.party === 'Rider'
+        ? this.api.post('/api/v1/orders/{code}/support/rider', { path, body: { body } })
+        : this.api.post('/api/v1/orders/{code}/support', { path, body: { body } });
+    this.merge(await firstValueFrom(sent));
     this.phase.set('ready');
   }
 
-  /** A message from the hub; another order's is ignored. */
+  /** A message from the hub; another order's or party's is ignored. */
   add(message: SupportMessage): void {
-    if (message.code === this.code) this.merge([message]);
+    if (message.code === this.code && message.party === this.party) this.merge([message]);
   }
 
   private merge(incoming: readonly SupportMessage[]): void {
