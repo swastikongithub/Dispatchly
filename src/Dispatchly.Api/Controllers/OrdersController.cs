@@ -38,6 +38,25 @@ public sealed class OrdersController(OrderService orders) : ControllerBase
         return CreatedAtAction(nameof(Get), new { code = order.Code }, order);
     }
 
+    /// <summary>Cancels the customer's own order before pickup; its rider, if any, is free again.</summary>
+    [HttpPost("{code}/cancel")]
+    [Authorize(Roles = nameof(Role.Customer))]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<OrderDetails> Cancel(string code, CancellationToken ct) =>
+        orders.CancelAsync(code, User.CustomerId(), ct);
+
+    /// <summary>Rates the customer's own delivered order, 1 to 5 stars, once.</summary>
+    [HttpPost("{code}/rating")]
+    [Authorize(Roles = nameof(Role.Customer))]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<OrderDetails> Rate(string code, RateOrderRequest request, CancellationToken ct) =>
+        orders.RateAsync(code, User.CustomerId(), request.Stars, ct);
+
     /// <summary>The 3 nearest free riders a reassignment would choose from, with their distance from the restaurant.</summary>
     [HttpGet("{code}/reassign/candidates")]
     [Authorize(Roles = nameof(Role.Dispatcher))]
