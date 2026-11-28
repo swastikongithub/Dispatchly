@@ -9,6 +9,7 @@ public enum OrderEventType
     PickedUp,
     OnTheWay,
     Delivered,
+    Cancelled,
 }
 
 /// <summary>One step in an order's life. Drives the timelines in the UI.</summary>

@@ -59,16 +59,16 @@ All messages go from the server to the client.
   - Messages whose payload is a REST record carry it as a second argument. Their handler takes `(payload, at)`.
 - Send times are approximate. "Every 2 s" means one message per tick for the whole group, never one per rider.
 
-| Message          | Group                | Arguments             | When                                                                                                                            |
-| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `riders:batch`   | `dispatch`, `public` | `RidersBatch`         | Every 2 s, with every rider on shift.                                                                                           |
-| `stats:changed`  | `dispatch`, `public` | `LiveStats`, `at`     | When any number changes. Checked every 2 s.                                                                                     |
-| `order:changed`  | `dispatch`           | `OrderSummary`, `at`  | When an order is placed, assigned, reassigned, picked up, on the way or delivered, or its shown ETA minute or lateness changes. |
-| `order:changed`  | `order:{code}`       | `OrderDetails`, `at`  | When the order is assigned, reassigned, picked up, on the way or delivered. Includes `deliveryCode`.                            |
-| `rider:position` | `order:{code}`       | `RiderPosition`       | Every 2 s while the order has a rider.                                                                                          |
-| `eta:changed`    | `order:{code}`       | `EtaChanged`          | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.           |
-| `task:assigned`  | `rider:{id}`         | `RiderTaskView`, `at` | When the rider gets a new order, by assignment or reassignment.                                                                 |
-| `task:changed`   | `rider:{id}`         | `RiderTaskView`, `at` | When the rider's task changes. `task` is `null` when it was delivered or reassigned away.                                       |
+| Message          | Group                | Arguments             | When                                                                                                                                       |
+| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `riders:batch`   | `dispatch`, `public` | `RidersBatch`         | Every 2 s, with every rider on shift.                                                                                                      |
+| `stats:changed`  | `dispatch`, `public` | `LiveStats`, `at`     | When any number changes. Checked every 2 s.                                                                                                |
+| `order:changed`  | `dispatch`           | `OrderSummary`, `at`  | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
+| `order:changed`  | `order:{code}`       | `OrderDetails`, `at`  | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
+| `rider:position` | `order:{code}`       | `RiderPosition`       | Every 2 s while the order has a rider.                                                                                                     |
+| `eta:changed`    | `order:{code}`       | `EtaChanged`          | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
+| `task:assigned`  | `rider:{id}`         | `RiderTaskView`, `at` | When the rider gets a new order, by assignment or reassignment.                                                                            |
+| `task:changed`   | `rider:{id}`         | `RiderTaskView`, `at` | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
 
 `OrderSummary`, `OrderDetails`, `RiderTaskView` and `LiveStats` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`). The OpenAPI document has their schemas.
 
@@ -121,11 +121,13 @@ The `public` group never gets names, phone numbers, order codes or order details
   "riderId": 17,
   "location": { "lat": 28.600312, "lng": 77.227021 },
   "bearing": 184.2,
-  "remainingMeters": 2140
+  "remainingMeters": 2140,
+  "street": "Mathura Road"
 }
 ```
 
-`remainingMeters` is the straight-line distance the rider still has to cover. Before pickup, that is via the restaurant.
+- `remainingMeters` is the straight-line distance the rider still has to cover. Before pickup, that is via the restaurant.
+- `street` names the main road the rider is on, from OpenStreetMap: the nearest named road within 250 m, or `null` when there isn't one. The tracking page says "…and is riding down Mathura Road". The rider card in `OrderDetails` carries the same `street`.
 
 ### `eta:changed`: `EtaChanged`
 
@@ -145,15 +147,17 @@ The server decides the ETA and lateness. Show them as they come, and don't work 
 
 A client starts from a snapshot and then applies messages on top of it. Snapshots are REST calls under `/api/v1`.
 
-| Method | Path                    | Who        | Returns                                                                 |
-| ------ | ----------------------- | ---------- | ----------------------------------------------------------------------- |
-| GET    | `/api/v1/live/snapshot` | dispatcher | `{ at, riders: LiveRider[], orders: OrderSummary[], stats: LiveStats }` |
-| GET    | `/api/v1/live/public`   | anyone     | `{ at, riders: RiderPoint[], stats: LiveStats }`                        |
+| Method | Path                    | Who        | Returns                                                                                               |
+| ------ | ----------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/live/snapshot` | dispatcher | `{ at, riders: LiveRider[], orders: OrderSummary[], stats: LiveStats, restaurants: RestaurantPin[] }` |
+| GET    | `/api/v1/live/public`   | anyone     | `{ at, riders: RiderPoint[], stats: LiveStats }`                                                      |
 
 - `GET /live/snapshot` returns:
-  - every rider on shift, each with name, vehicle, plate, phone and status, plus `orderCode` when the rider is on an order
-  - the order queue, in the same order as `GET /orders`
+  - every rider on shift, each with name, vehicle, plate, phone, status and `deliveriesToday` (since midnight in Delhi), plus `orderCode` when the rider is on an order
+  - the order queue, in the same order as `GET /orders`. Each `OrderSummary` carries what the map draws: `restaurantId`, `restaurantLocation`, `dropLocation` and the `route` from restaurant to drop. `order:changed` to `dispatch` carries the same fields.
   - the same stats as `GET /stats/live`
+  - every restaurant (`id`, `name`, `area`, `location`), for the map's restaurant pins
+- Riders who come on shift after the snapshot appear in `riders:batch` with a position and status only. Fetch the snapshot again to get their names.
 - `GET /live/public` returns what the landing page needs: positions as `RiderPoint` arrays, and the stats.
 - The other screens start from their own REST call:
   - the customer's tracking page: `GET /orders/{code}`
