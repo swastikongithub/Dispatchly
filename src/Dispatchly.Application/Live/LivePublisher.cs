@@ -37,6 +37,17 @@ public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetN
         }
     }
 
+    public async Task OrderCancelledAsync(Order order, int? releasedRiderId, CancellationToken ct)
+    {
+        var at = clock.GetUtcNow();
+        await SendOrderAsync(order.Code, at, ct);
+        if (releasedRiderId is { } riderId)
+        {
+            // Their task is now null.
+            await SendTaskAsync(riderId, LiveMessages.TaskChanged, at, ct);
+        }
+    }
+
     /// <summary>order:changed to dispatchers (the queue row) and to the order's customer (everything, with the delivery code).</summary>
     private async Task<Order?> SendOrderAsync(string code, DateTimeOffset at, CancellationToken ct)
     {
