@@ -59,16 +59,16 @@ All messages go from the server to the client.
   - Messages whose payload is a REST record carry it as a second argument. Their handler takes `(payload, at)`.
 - Send times are approximate. "Every 2 s" means one message per tick for the whole group, never one per rider.
 
-| Message          | Group                | Arguments             | When                                                                                                                            |
-| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `riders:batch`   | `dispatch`, `public` | `RidersBatch`         | Every 2 s, with every rider on shift.                                                                                           |
-| `stats:changed`  | `dispatch`, `public` | `LiveStats`, `at`     | When any number changes. Checked every 2 s.                                                                                     |
-| `order:changed`  | `dispatch`           | `OrderSummary`, `at`  | When an order is placed, assigned, reassigned, picked up, on the way or delivered, or its shown ETA minute or lateness changes. |
-| `order:changed`  | `order:{code}`       | `OrderDetails`, `at`  | When the order is assigned, reassigned, picked up, on the way or delivered. Includes `deliveryCode`.                            |
-| `rider:position` | `order:{code}`       | `RiderPosition`       | Every 2 s while the order has a rider.                                                                                          |
-| `eta:changed`    | `order:{code}`       | `EtaChanged`          | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.           |
-| `task:assigned`  | `rider:{id}`         | `RiderTaskView`, `at` | When the rider gets a new order, by assignment or reassignment.                                                                 |
-| `task:changed`   | `rider:{id}`         | `RiderTaskView`, `at` | When the rider's task changes. `task` is `null` when it was delivered or reassigned away.                                       |
+| Message          | Group                | Arguments             | When                                                                                                                                       |
+| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `riders:batch`   | `dispatch`, `public` | `RidersBatch`         | Every 2 s, with every rider on shift.                                                                                                      |
+| `stats:changed`  | `dispatch`, `public` | `LiveStats`, `at`     | When any number changes. Checked every 2 s.                                                                                                |
+| `order:changed`  | `dispatch`           | `OrderSummary`, `at`  | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
+| `order:changed`  | `order:{code}`       | `OrderDetails`, `at`  | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
+| `rider:position` | `order:{code}`       | `RiderPosition`       | Every 2 s while the order has a rider.                                                                                                     |
+| `eta:changed`    | `order:{code}`       | `EtaChanged`          | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
+| `task:assigned`  | `rider:{id}`         | `RiderTaskView`, `at` | When the rider gets a new order, by assignment or reassignment.                                                                            |
+| `task:changed`   | `rider:{id}`         | `RiderTaskView`, `at` | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
 
 `OrderSummary`, `OrderDetails`, `RiderTaskView` and `LiveStats` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`). The OpenAPI document has their schemas.
 
