@@ -58,6 +58,7 @@ internal static class Views
             order.AssignedAt,
             order.PickedUpAt,
             order.DeliveredAt,
+            order.Rating,
             [.. order.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(ToTimeline)]);
     }
 
