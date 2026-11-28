@@ -59,18 +59,20 @@ All messages go from the server to the client.
   - Messages whose payload is a REST record carry it as a second argument. Their handler takes `(payload, at)`.
 - Send times are approximate. "Every 2 s" means one message per tick for the whole group, never one per rider.
 
-| Message          | Group                | Arguments             | When                                                                                                                                       |
-| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `riders:batch`   | `dispatch`, `public` | `RidersBatch`         | Every 2 s, with every rider on shift.                                                                                                      |
-| `stats:changed`  | `dispatch`, `public` | `LiveStats`, `at`     | When any number changes. Checked every 2 s.                                                                                                |
-| `order:changed`  | `dispatch`           | `OrderSummary`, `at`  | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
-| `order:changed`  | `order:{code}`       | `OrderDetails`, `at`  | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
-| `rider:position` | `order:{code}`       | `RiderPosition`       | Every 2 s while the order has a rider.                                                                                                     |
-| `eta:changed`    | `order:{code}`       | `EtaChanged`          | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
-| `task:assigned`  | `rider:{id}`         | `RiderTaskView`, `at` | When the rider gets a new order, by assignment or reassignment.                                                                            |
-| `task:changed`   | `rider:{id}`         | `RiderTaskView`, `at` | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
+| Message           | Group                | Arguments                  | When                                                                                                                                       |
+| ----------------- | -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `riders:batch`    | `dispatch`, `public` | `RidersBatch`              | Every 2 s, with every rider on shift.                                                                                                      |
+| `stats:changed`   | `dispatch`, `public` | `LiveStats`, `at`          | When any number changes. Checked every 2 s.                                                                                                |
+| `order:changed`   | `dispatch`           | `OrderSummary`, `at`       | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
+| `order:changed`   | `order:{code}`       | `OrderDetails`, `at`       | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
+| `rider:position`  | `order:{code}`       | `RiderPosition`            | Every 2 s while the order has a rider.                                                                                                     |
+| `eta:changed`     | `order:{code}`       | `EtaChanged`               | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
+| `task:assigned`   | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider gets a new order, by assignment or reassignment.                                                                            |
+| `task:changed`    | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
+| `support:message` | `order:{code}`       | `SupportMessageView`, `at` | For each message added to the order's support chat, including the customer's own and the automatic reply.                                  |
+| `support:changed` | `dispatch`           | `SupportChat`, `at`        | For each message added to any support chat. `lastMessage` is that message.                                                                 |
 
-`OrderSummary`, `OrderDetails`, `RiderTaskView` and `LiveStats` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`). The OpenAPI document has their schemas.
+`OrderSummary`, `OrderDetails`, `RiderTaskView`, `LiveStats`, `SupportMessageView` and `SupportChat` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`, `GET /orders/{code}/support`, `GET /support`). The OpenAPI document has their schemas.
 
 The `public` group never gets names, phone numbers, order codes or order details: it gets positions, statuses and the city's aggregate numbers.
 
@@ -162,6 +164,7 @@ A client starts from a snapshot and then applies messages on top of it. Snapshot
 - The other screens start from their own REST call:
   - the customer's tracking page: `GET /orders/{code}`
   - the rider app: `GET /rider/task`
+  - a support chat: `GET /orders/{code}/support` (the customer, or a dispatcher), and the dispatchers' inbox: `GET /support`
 
 ## Recovery: snapshot first, then newer messages
 
@@ -178,6 +181,8 @@ Messages can arrive out of order across entities, so keep the latest `at` you ap
 - per order code for `order:changed`, `rider:position` and `eta:changed`
 - per rider for the task messages
 - once for `riders:batch` and once for `stats:changed`
+
+Support messages are only ever added, never changed, so a chat needs no `at` check: merge what you have with what arrives by `id`, and order by `id`. Keep the inbox's newest row per order code.
 
 While reconnecting, keep the last state on screen with the reconnecting state from the designs. Don't clear it. `withAutomaticReconnect` handles the backoff. If it gives up, keep retrying more slowly with a fresh token.
 

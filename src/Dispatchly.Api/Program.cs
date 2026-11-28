@@ -8,6 +8,7 @@ using Dispatchly.Application.Abstractions;
 using Dispatchly.Application.Live;
 using Dispatchly.Application.Orders;
 using Dispatchly.Application.Riders;
+using Dispatchly.Application.Support;
 using Dispatchly.Domain.Dispatch;
 using Dispatchly.Infrastructure;
 using Dispatchly.Simulator;
@@ -39,6 +40,7 @@ builder.Services.AddSingleton(configuration.GetSection(LiveOptions.Section).Get<
 builder.Services.AddScoped<AssignmentService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<RiderService>();
+builder.Services.AddScoped<SupportService>();
 builder.Services.AddScoped<RestaurantQueries>();
 builder.Services.AddScoped<CustomerQueries>();
 builder.Services.AddScoped<StatsQueries>();

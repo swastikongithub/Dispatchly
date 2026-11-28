@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dispatchly.Application.Live;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application;
 
@@ -123,6 +124,23 @@ public sealed record DropRequest(
     [StringLength(40)] string? Label);
 
 public sealed record RateOrderRequest([Range(1, Order.MaxStars)] int Stars);
+
+// ---- Support chat ---------------------------------------------------------------------------
+
+/// <summary>One message in an order's support chat.</summary>
+public sealed record SupportMessageView(int Id, string Code, SupportSender Sender, string Body, DateTimeOffset At);
+
+/// <summary>A row in the dispatchers' support inbox: an order's chat and its latest message.</summary>
+public sealed record SupportChat(
+    string Code,
+    OrderStatus Status,
+    string CustomerName,
+    string RestaurantName,
+    /// <summary>The customer wrote last (the automatic reply doesn't count as an answer).</summary>
+    bool AwaitingReply,
+    SupportMessageView LastMessage);
+
+public sealed record SendSupportMessageRequest([Required][StringLength(SupportMessage.MaxLength)] string Body);
 
 // ---- Restaurants ----------------------------------------------------------------------------
 

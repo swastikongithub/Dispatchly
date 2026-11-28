@@ -2,6 +2,7 @@ using Dispatchly.Domain.Customers;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -109,5 +110,15 @@ internal sealed class OrderEventConfiguration : IEntityTypeConfiguration<OrderEv
     {
         builder.OwnsOne(e => e.Data, data => data.ToJson("data"));
         builder.HasIndex(e => e.OrderId);
+    }
+}
+
+internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<SupportMessage>
+{
+    public void Configure(EntityTypeBuilder<SupportMessage> builder)
+    {
+        builder.Property(m => m.Body).HasMaxLength(SupportMessage.MaxLength);
+        builder.HasOne<Order>().WithMany().HasForeignKey(m => m.OrderId);
+        builder.HasIndex(m => m.OrderId);
     }
 }

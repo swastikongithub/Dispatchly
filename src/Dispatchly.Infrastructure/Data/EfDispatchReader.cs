@@ -4,6 +4,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dispatchly.Infrastructure.Data;
@@ -55,6 +56,27 @@ internal sealed class EfDispatchReader(DispatchlyDbContext db) : IDispatchReader
             .AsNoTracking()
             .ToListAsync(ct);
         return [.. restaurants.Select(r => (r, r.Location.DistanceTo(near)))];
+    }
+
+    public async Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, CancellationToken ct) =>
+        await db.SupportMessages.AsNoTracking().Where(m => m.OrderId == orderId).OrderBy(m => m.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<(Order Order, SupportMessage Last)>> SupportChatsAsync(int take, CancellationToken ct)
+    {
+        var latest = await db.SupportMessages
+            .AsNoTracking()
+            .Where(m => db.SupportMessages.GroupBy(g => g.OrderId).Select(g => g.Max(x => x.Id)).Contains(m.Id))
+            .OrderByDescending(m => m.Id)
+            .Take(take)
+            .ToListAsync(ct);
+        var ids = latest.Select(m => m.OrderId).ToList();
+        var orders = await db.Orders
+            .AsNoTracking()
+            .Include(o => o.Restaurant)
+            .Include(o => o.Customer)
+            .Where(o => ids.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id, ct);
+        return [.. latest.Select(m => (orders[m.OrderId], m))];
     }
 
     public Task<Rider?> RiderAsync(int id, CancellationToken ct) =>

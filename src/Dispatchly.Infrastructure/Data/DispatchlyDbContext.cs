@@ -4,6 +4,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -18,6 +19,7 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderEvent> OrderEvents => Set<OrderEvent>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -26,6 +28,7 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
         configurationBuilder.Properties<OrderStatus>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<OrderEventType>().HaveConversion<string>().HaveMaxLength(24);
+        configurationBuilder.Properties<SupportSender>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<GeoPoint>()
             .HaveConversion<GeoPointConverter>()
             .HaveColumnType(Geography.Point);

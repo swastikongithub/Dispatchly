@@ -21,6 +21,8 @@ public sealed class LiveClient : IAsyncDisposable
         [LiveMessages.OrderChanged] = 2,
         [LiveMessages.TaskAssigned] = 2,
         [LiveMessages.TaskChanged] = 2,
+        [LiveMessages.SupportMessage] = 2,
+        [LiveMessages.SupportChanged] = 2,
     };
 
     private readonly HubConnection _connection;

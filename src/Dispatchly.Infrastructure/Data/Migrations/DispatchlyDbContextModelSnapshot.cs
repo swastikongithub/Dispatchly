@@ -372,6 +372,44 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                     b.ToTable("riders");
                 });
 
+            modelBuilder.Entity("Dispatchly.Domain.Support.SupportMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("body");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sender");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_messages");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_support_messages_order_id");
+
+                    b.ToTable("support_messages");
+                });
+
             modelBuilder.Entity("Dispatchly.Domain.Customers.Customer", b =>
                 {
                     b.OwnsMany("Dispatchly.Domain.Customers.SavedAddress", "SavedAddresses", b1 =>
@@ -539,6 +577,16 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         });
 
                     b.Navigation("Menu");
+                });
+
+            modelBuilder.Entity("Dispatchly.Domain.Support.SupportMessage", b =>
+                {
+                    b.HasOne("Dispatchly.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_messages_orders_order_id");
                 });
 
             modelBuilder.Entity("Dispatchly.Domain.Orders.Order", b =>

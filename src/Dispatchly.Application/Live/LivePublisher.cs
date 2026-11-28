@@ -2,6 +2,7 @@ using Dispatchly.Application.Abstractions;
 using Dispatchly.Application.Riders;
 using Dispatchly.Domain.Dispatch;
 using Dispatchly.Domain.Orders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application.Live;
 
@@ -45,6 +46,21 @@ public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetN
         {
             // Their task is now null.
             await SendTaskAsync(riderId, LiveMessages.TaskChanged, at, ct);
+        }
+    }
+
+    /// <summary>Each message to the order's customer, and the chat's new inbox row to dispatchers.</summary>
+    public async Task SupportMessagesAsync(string code, IReadOnlyList<SupportMessage> added, CancellationToken ct)
+    {
+        var at = clock.GetUtcNow();
+        if (await reader.OrderAsync(code, ct) is not { } order)
+        {
+            return;
+        }
+        foreach (var message in added)
+        {
+            await hub.SendAsync(LiveGroups.Order(code), LiveMessages.SupportMessage, [message.ToView(code), at], ct);
+            await hub.SendAsync(LiveGroups.Dispatch, LiveMessages.SupportChanged, [order.ToSupportChat(message), at], ct);
         }
     }
 

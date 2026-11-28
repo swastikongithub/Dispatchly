@@ -3,6 +3,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application.Abstractions;
 
@@ -17,6 +18,15 @@ public interface IDispatchReader
 
     Task<IReadOnlyList<(Restaurant Restaurant, double DistanceMeters)>> RestaurantsNearAsync(
         GeoPoint near, int take, CancellationToken ct);
+
+    /// <summary>The order's support chat, oldest message first.</summary>
+    Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, CancellationToken ct);
+
+    /// <summary>
+    /// The support chats with the most recent activity, each with its order (restaurant and
+    /// customer included) and its latest message, newest first.
+    /// </summary>
+    Task<IReadOnlyList<(Order Order, SupportMessage Last)>> SupportChatsAsync(int take, CancellationToken ct);
 
     Task<Rider?> RiderAsync(int id, CancellationToken ct);
 

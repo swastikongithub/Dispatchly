@@ -47,6 +47,12 @@ public static class LiveMessages
 
     /// <summary>rider:{id}. (<see cref="RiderTaskView"/>, at) when the task changes, is taken away or is delivered.</summary>
     public const string TaskChanged = "task:changed";
+
+    /// <summary>order:{code}. (<see cref="SupportMessageView"/>, at) for each message added to the order's support chat.</summary>
+    public const string SupportMessage = "support:message";
+
+    /// <summary>dispatch. (<see cref="SupportChat"/>, at) for each message added to any support chat.</summary>
+    public const string SupportChanged = "support:changed";
 }
 
 /// <summary>Writes a <see cref="RiderPoint"/> as <c>[id, lat, lng, bearing, "Status"]</c>, and reads it back.</summary>

@@ -4,6 +4,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application;
 
@@ -151,6 +152,18 @@ internal static class Views
         e.Data.DistanceMeters,
         e.Data.PreviousRiderId,
         e.Data.PreviousRiderName);
+
+    public static SupportMessageView ToView(this SupportMessage message, string code) =>
+        new(message.Id, code, message.Sender, message.Body, message.At);
+
+    /// <summary>The inbox row for an order (restaurant and customer loaded) whose latest message is <paramref name="last"/>.</summary>
+    public static SupportChat ToSupportChat(this Order order, SupportMessage last) => new(
+        order.Code,
+        order.Status,
+        order.Customer.Name,
+        order.Restaurant.Name,
+        last.Sender != SupportSender.Dispatcher,
+        last.ToView(order.Code));
 
     public static double? RemainingMeters(this Order order)
     {
