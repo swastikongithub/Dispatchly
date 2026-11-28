@@ -36,6 +36,7 @@ public sealed class Order
 {
     public const int MaxLines = 20;
     public const int MaxQuantity = 20;
+    public const int MaxStars = 5;
 
     private readonly List<OrderItem> _items = [];
     private readonly List<OrderEvent> _events = [];
@@ -94,6 +95,9 @@ public sealed class Order
     public DateTimeOffset? AssignedAt { get; private set; }
     public DateTimeOffset? PickedUpAt { get; private set; }
     public DateTimeOffset? DeliveredAt { get; private set; }
+
+    /// <summary>The customer's stars (1 to <see cref="MaxStars"/>), given once after delivery.</summary>
+    public int? Rating { get; private set; }
 
     public IReadOnlyList<OrderEvent> Events => _events;
 
@@ -260,6 +264,39 @@ public sealed class Order
         Status = OrderStatus.Delivered;
         DeliveredAt = now;
         Record(OrderEventType.Delivered, now, RiderData(rider));
+    }
+
+    /// <summary>
+    /// The customer cancels before pickup. The rider, if any, is free again and no longer on the
+    /// order; the Cancelled event keeps who it was.
+    /// </summary>
+    public void Cancel(DateTimeOffset now)
+    {
+        if (Status is not (OrderStatus.Searching or OrderStatus.Assigned))
+        {
+            throw new DomainException("order_not_cancellable", $"Order {Code} is {Status}; it can only be cancelled before pickup.");
+        }
+        var rider = Rider;
+        rider?.Release();
+        Rider = null;
+        RiderId = null;
+        Status = OrderStatus.Cancelled;
+        Record(OrderEventType.Cancelled, now, rider is null ? new OrderEventData() : RiderData(rider));
+    }
+
+    public void Rate(int stars)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(stars, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stars, MaxStars);
+        if (Status != OrderStatus.Delivered)
+        {
+            throw new DomainException("order_not_delivered", $"Order {Code} is {Status}; only a delivered order can be rated.");
+        }
+        if (Rating is not null)
+        {
+            throw new DomainException("already_rated", $"Order {Code} is already rated.");
+        }
+        Rating = stars;
     }
 
     /// <summary>
