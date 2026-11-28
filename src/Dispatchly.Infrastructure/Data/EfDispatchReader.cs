@@ -58,14 +58,18 @@ internal sealed class EfDispatchReader(DispatchlyDbContext db) : IDispatchReader
         return [.. restaurants.Select(r => (r, r.Location.DistanceTo(near)))];
     }
 
-    public async Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, CancellationToken ct) =>
-        await db.SupportMessages.AsNoTracking().Where(m => m.OrderId == orderId).OrderBy(m => m.Id).ToListAsync(ct);
+    public async Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, SupportParty party, CancellationToken ct) =>
+        await db.SupportMessages
+            .AsNoTracking()
+            .Where(m => m.OrderId == orderId && m.Party == party)
+            .OrderBy(m => m.Id)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<(Order Order, SupportMessage Last)>> SupportChatsAsync(int take, CancellationToken ct)
     {
         var latest = await db.SupportMessages
             .AsNoTracking()
-            .Where(m => db.SupportMessages.GroupBy(g => g.OrderId).Select(g => g.Max(x => x.Id)).Contains(m.Id))
+            .Where(m => db.SupportMessages.GroupBy(g => new { g.OrderId, g.Party }).Select(g => g.Max(x => x.Id)).Contains(m.Id))
             .OrderByDescending(m => m.Id)
             .Take(take)
             .ToListAsync(ct);
@@ -74,6 +78,7 @@ internal sealed class EfDispatchReader(DispatchlyDbContext db) : IDispatchReader
             .AsNoTracking()
             .Include(o => o.Restaurant)
             .Include(o => o.Customer)
+            .Include(o => o.Rider)
             .Where(o => ids.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, ct);
         return [.. latest.Select(m => (orders[m.OrderId], m))];

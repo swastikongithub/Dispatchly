@@ -19,12 +19,13 @@ public interface IDispatchReader
     Task<IReadOnlyList<(Restaurant Restaurant, double DistanceMeters)>> RestaurantsNearAsync(
         GeoPoint near, int take, CancellationToken ct);
 
-    /// <summary>The order's support chat, oldest message first.</summary>
-    Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, CancellationToken ct);
+    /// <summary>The order's support chat with <paramref name="party"/>, oldest message first.</summary>
+    Task<IReadOnlyList<SupportMessage>> SupportMessagesAsync(int orderId, SupportParty party, CancellationToken ct);
 
     /// <summary>
-    /// The support chats with the most recent activity, each with its order (restaurant and
-    /// customer included) and its latest message, newest first.
+    /// The support chats (an order's with its customer and with its rider count apart) with the
+    /// most recent activity, each with its order (restaurant, customer and rider included) and its
+    /// latest message, newest first.
     /// </summary>
     Task<IReadOnlyList<(Order Order, SupportMessage Last)>> SupportChatsAsync(int take, CancellationToken ct);
 

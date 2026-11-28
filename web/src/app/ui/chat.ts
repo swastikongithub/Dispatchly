@@ -90,12 +90,14 @@ const MAX_LENGTH = 500;
       gap: var(--spacing-10);
       min-height: 0;
     }
+    /* Room inside the scroller, given back outside, so it never clips a glyph at its edges. */
     .log {
+      --ring: calc(var(--focus-width) + var(--focus-offset));
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      margin: 0;
-      padding: 0;
+      margin: 0 calc(var(--ring) * -1);
+      padding: 0 var(--ring);
       list-style: none;
       display: flex;
       flex-direction: column;

@@ -127,16 +127,20 @@ public sealed record RateOrderRequest([Range(1, Order.MaxStars)] int Stars);
 
 // ---- Support chat ---------------------------------------------------------------------------
 
-/// <summary>One message in an order's support chat.</summary>
-public sealed record SupportMessageView(int Id, string Code, SupportSender Sender, string Body, DateTimeOffset At);
+/// <summary>One message in one of an order's support chats: the customer's or the rider's.</summary>
+public sealed record SupportMessageView(int Id, string Code, SupportParty Party, SupportSender Sender, string Body, DateTimeOffset At);
 
-/// <summary>A row in the dispatchers' support inbox: an order's chat and its latest message.</summary>
+/// <summary>A row in the dispatchers' support inbox: one of an order's chats and its latest message.</summary>
 public sealed record SupportChat(
     string Code,
+    /// <summary>Whose chat: the customer's or the rider's.</summary>
+    SupportParty Party,
     OrderStatus Status,
     string CustomerName,
+    /// <summary>The order's rider, in the rider's chat; otherwise null.</summary>
+    string? RiderName,
     string RestaurantName,
-    /// <summary>The customer wrote last (the automatic reply doesn't count as an answer).</summary>
+    /// <summary>The customer or the rider wrote last (the automatic reply doesn't count as an answer).</summary>
     bool AwaitingReply,
     SupportMessageView LastMessage);
 

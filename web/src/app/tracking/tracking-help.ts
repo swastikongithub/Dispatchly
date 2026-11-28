@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { LucideChevronLeft, LucideMessageCircle, LucidePhone, LucideX } from '@lucide/angular';
 import { problemOf } from '../core/api/api-client';
-import type { SupportThread } from '../core/support/support-thread';
+import type { SupportMessage, SupportThread } from '../core/support/support-thread';
 import { clockTime } from '../dispatch/queue';
 import { Avatar, Button, Chat, IconButton, type ChatLine } from '../ui';
 import { callLink, canCancel, firstName, type OrderDetails } from './tracking-flow';
@@ -28,8 +28,13 @@ import { TrackingStore } from './tracking-store';
  */
 type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
 
-/** Who wrote each message, as the customer sees it. */
-const AUTHORS = { Customer: 'You', Dispatcher: 'Support', Automatic: 'Automatic reply' } as const;
+/** Who wrote each message, as the customer sees it. Riders write in their own chat, not here. */
+const AUTHORS: Record<SupportMessage['sender'], string> = {
+  Customer: 'You',
+  Dispatcher: 'Support',
+  Automatic: 'Automatic reply',
+  Rider: 'Your rider',
+};
 
 /**
  * Get help (PLAN.md §11.7): the rider's and the restaurant's numbers, each with Call, a chat with

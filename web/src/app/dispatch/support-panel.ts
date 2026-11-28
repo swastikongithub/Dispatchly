@@ -10,18 +10,29 @@ import {
   viewChild,
 } from '@angular/core';
 import { LucideChevronLeft, LucideX } from '@lucide/angular';
-import type { SupportChat, SupportMessage } from '../core/support/support-thread';
+import { chatKey, type SupportChat, type SupportMessage } from '../core/support/support-thread';
 import { firstName } from '../tracking/tracking-flow';
 import { Button, Chat, Chip, IconButton, type ChatLine } from '../ui';
 import { DispatchStore } from './dispatch-store';
 import { clockTime } from './queue';
 import { SupportInbox } from './support-inbox';
 
-/** Who wrote a message, as dispatchers see it. */
-function authorOf(message: SupportMessage, customerName: string): string {
+/** Whom the chat is with: the customer, or the order's rider. */
+function nameOf(chat: SupportChat): string {
+  return chat.party === 'Rider' ? (chat.riderName ?? 'Rider') : chat.customerName;
+}
+
+/** The order, marked when it's the rider who wrote about it. */
+function whereOf(chat: { code: string; party: SupportChat['party'] }, restaurant = ''): string {
+  return `${chat.party === 'Rider' ? 'Rider · ' : ''}#${chat.code} · ${restaurant}`;
+}
+
+/** Who wrote a message, as dispatchers see it; `name` is whom the chat is with. */
+function authorOf(message: SupportMessage, name: string): string {
   switch (message.sender) {
     case 'Customer':
-      return firstName(customerName);
+    case 'Rider':
+      return firstName(name);
     case 'Dispatcher':
       return 'Dispatch';
     default:
@@ -30,7 +41,8 @@ function authorOf(message: SupportMessage, customerName: string): string {
 }
 
 /**
- * Support (PLAN.md §5.5): customers' chats, newest first, and the one being answered. Not in the
+ * Support (PLAN.md §5.5): customers' and riders' chats, newest first, and the one being answered.
+ * A rider's chat is about their order, separate from the customer's. Not in the
  * designs, so it's built from the panel, the order rows' type and spacing, the chip and the chat
  * only. It opens below its top-bar button and closes on Esc or a click outside.
  */
@@ -49,11 +61,11 @@ function authorOf(message: SupportMessage, customerName: string): string {
         >
           <svg lucideChevronLeft aria-hidden="true"></svg>
         </button>
-        <h2 class="title" id="support-title">{{ chat()?.customerName ?? '#' + thread.code }}</h2>
+        <h2 class="title" id="support-title">{{ chatName() ?? '#' + thread.code }}</h2>
         <ng-container *ngTemplateOutlet="close" />
       </div>
       <p class="context">
-        <span class="where">#{{ thread.code }} · {{ chat()?.restaurantName }}</span>
+        <span class="where">{{ where(thread, chat()?.restaurantName) }}</span>
         @if (inQueue()) {
           <button type="button" uiButton="menu" (click)="show.emit(thread.code)">
             Show on map
@@ -64,7 +76,7 @@ function authorOf(message: SupportMessage, customerName: string): string {
         class="chat"
         placeholder="Write a reply"
         empty="No messages yet."
-        [label]="'Messages with ' + (chat()?.customerName ?? 'the customer')"
+        [label]="'Messages with ' + (chatName() ?? 'the customer')"
         [lines]="lines()"
         [state]="thread.phase()"
         [send]="send"
@@ -102,15 +114,15 @@ function authorOf(message: SupportMessage, customerName: string): string {
         }
         @default {
           <ul class="rows" aria-label="Chats">
-            @for (chat of inbox.chats(); track chat.code) {
+            @for (chat of inbox.chats(); track key(chat)) {
               <li class="row-item">
-                <button type="button" class="row" [attr.data-code]="chat.code" (click)="open(chat)">
+                <button type="button" class="row" [attr.data-chat]="key(chat)" (click)="open(chat)">
                   <span class="line">
-                    <span class="name">{{ chat.customerName }}</span>
+                    <span class="name">{{ name(chat) }}</span>
                     <span class="time">{{ time(chat) }}</span>
                   </span>
                   <span class="line">
-                    <span class="where">#{{ chat.code }} · {{ chat.restaurantName }}</span>
+                    <span class="where">{{ where(chat, chat.restaurantName) }}</span>
                     @if (chat.awaitingReply) {
                       <ui-chip tone="needs-rider">Needs reply</ui-chip>
                     }
@@ -119,7 +131,7 @@ function authorOf(message: SupportMessage, customerName: string): string {
                 </button>
               </li>
             } @empty {
-              <li class="notice">No messages from customers yet.</li>
+              <li class="notice">No messages from customers or riders yet.</li>
             }
           </ul>
         }
@@ -211,6 +223,10 @@ function authorOf(message: SupportMessage, customerName: string): string {
       gap: var(--spacing-8);
       margin: 0;
       padding: 0 var(--spacing-4);
+    }
+    /* The open chat has room for the whole line: it wraps rather than cut the restaurant. */
+    .context .where {
+      white-space: normal;
     }
     .chat {
       flex: 1;
@@ -311,11 +327,18 @@ export class SupportPanel {
   private readonly chatView = viewChild(Chat);
 
   protected readonly skeletonRows = [0, 1, 2];
+  protected readonly key = chatKey;
+  protected readonly name = nameOf;
+  protected readonly where = whereOf;
 
-  /** The open chat's inbox row: who the customer is and where from. */
+  /** The open chat's inbox row: whom it's with and where from. */
   protected readonly chat = computed(() => {
-    const code = this.inbox.open()?.code;
-    return this.inbox.chats().find((c) => c.code === code) ?? null;
+    const open = this.inbox.open();
+    return open ? (this.inbox.chats().find((c) => chatKey(c) === chatKey(open)) ?? null) : null;
+  });
+  protected readonly chatName = computed(() => {
+    const chat = this.chat();
+    return chat ? nameOf(chat) : null;
   });
   /** Only an order still in the queue is on the map. */
   protected readonly inQueue = computed(() => {
@@ -323,7 +346,7 @@ export class SupportPanel {
     return !!code && this.store.entries().get(code)?.state === 'active';
   });
   protected readonly lines = computed<ChatLine[]>(() => {
-    const name = this.chat()?.customerName ?? '';
+    const name = this.chatName() ?? '';
     return (this.inbox.open()?.messages() ?? []).map((m) => ({
       id: m.id,
       mine: m.sender === 'Dispatcher',
@@ -339,19 +362,20 @@ export class SupportPanel {
   }
 
   protected preview(chat: SupportChat): string {
-    return `${authorOf(chat.lastMessage, chat.customerName)}: ${chat.lastMessage.body}`;
+    return `${authorOf(chat.lastMessage, nameOf(chat))}: ${chat.lastMessage.body}`;
   }
 
   protected open(chat: SupportChat): void {
-    this.inbox.openChat(chat.code);
+    this.inbox.openChat(chat.code, chat.party);
     afterNextRender(() => this.chatView()?.focus(), { injector: this.injector });
   }
 
   /** Back to the list, with focus on the chat just read. */
   protected back(): void {
-    const code = this.inbox.open()?.code;
+    const open = this.inbox.open();
+    const key = open ? chatKey(open) : '';
     this.inbox.closeChat();
-    afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-code="${code}"]`)?.focus(), {
+    afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-chat="${key}"]`)?.focus(), {
       injector: this.injector,
     });
   }

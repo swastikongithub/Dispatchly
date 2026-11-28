@@ -29,6 +29,7 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
         configurationBuilder.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<OrderEventType>().HaveConversion<string>().HaveMaxLength(24);
         configurationBuilder.Properties<SupportSender>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<SupportParty>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<GeoPoint>()
             .HaveConversion<GeoPointConverter>()
             .HaveColumnType(Geography.Point);

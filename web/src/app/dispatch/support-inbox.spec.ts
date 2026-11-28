@@ -7,18 +7,26 @@ import { SupportInbox } from './support-inbox';
 const message = (id: number, code: string, sender: SupportMessage['sender']): SupportMessage => ({
   id,
   code,
+  party: 'Customer',
   sender,
   body: `Message ${id}`,
   at: '2026-11-28T14:30:00Z',
 });
 
-const chat = (code: string, id: number, sender: SupportMessage['sender']): SupportChat => ({
+const chat = (
+  code: string,
+  id: number,
+  sender: SupportMessage['sender'],
+  party: SupportChat['party'] = 'Customer',
+): SupportChat => ({
   code,
+  party,
   status: 'Assigned',
   customerName: 'Priya Nair',
+  riderName: party === 'Rider' ? 'Neha Gupta' : null,
   restaurantName: 'Saffron & Smoke',
   awaitingReply: sender !== 'Dispatcher',
-  lastMessage: message(id, code, sender),
+  lastMessage: { ...message(id, code, sender), party },
 });
 
 describe('SupportInbox', () => {
@@ -55,8 +63,33 @@ describe('SupportInbox', () => {
     expect(inbox.waiting()).toBe(0);
   });
 
+  it('keeps the customer’s and the rider’s chats about one order apart', async () => {
+    const loading = inbox.load();
+    reply([chat('DL-4817', 2, 'Rider', 'Rider'), chat('DL-4817', 1, 'Customer')]);
+    await loading;
+    inbox.onChanged(chat('DL-4817', 3, 'Dispatcher', 'Rider'));
+
+    expect(inbox.chats().map((c) => [c.party, c.lastMessage.id])).toEqual([
+      ['Rider', 3],
+      ['Customer', 1],
+    ]);
+    expect(inbox.waiting()).toBe(1);
+
+    inbox.openChat('DL-4817', 'Rider');
+    reply([]);
+    await Promise.resolve();
+    inbox.onChanged(chat('DL-4817', 4, 'Customer'));
+    inbox.onChanged(chat('DL-4817', 5, 'Rider', 'Rider'));
+    expect(
+      inbox
+        .open()
+        ?.messages()
+        .map((m) => m.id),
+    ).toEqual([5]);
+  });
+
   it('adds live messages to the chat being read', async () => {
-    inbox.openChat('DL-4817');
+    inbox.openChat('DL-4817', 'Customer');
     reply([message(1, 'DL-4817', 'Customer')]);
     await Promise.resolve();
 

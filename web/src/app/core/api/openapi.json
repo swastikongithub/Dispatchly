@@ -829,6 +829,108 @@
           }
         }
       }
+    },
+    "/api/v1/orders/{code}/support/rider": {
+      "get": {
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupportMessageView"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSupportMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupportMessageView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2126,8 +2228,10 @@
       "SupportChat": {
         "required": [
           "code",
+          "party",
           "status",
           "customerName",
+          "riderName",
           "restaurantName",
           "awaitingReply",
           "lastMessage"
@@ -2137,11 +2241,20 @@
           "code": {
             "type": "string"
           },
+          "party": {
+            "$ref": "#/components/schemas/SupportParty"
+          },
           "status": {
             "$ref": "#/components/schemas/OrderStatus"
           },
           "customerName": {
             "type": "string"
+          },
+          "riderName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "restaurantName": {
             "type": "string"
@@ -2158,6 +2271,7 @@
         "required": [
           "id",
           "code",
+          "party",
           "sender",
           "body",
           "at"
@@ -2171,6 +2285,9 @@
           "code": {
             "type": "string"
           },
+          "party": {
+            "$ref": "#/components/schemas/SupportParty"
+          },
           "sender": {
             "$ref": "#/components/schemas/SupportSender"
           },
@@ -2183,11 +2300,18 @@
           }
         }
       },
+      "SupportParty": {
+        "enum": [
+          "Customer",
+          "Rider"
+        ]
+      },
       "SupportSender": {
         "enum": [
           "Customer",
           "Dispatcher",
-          "Automatic"
+          "Automatic",
+          "Rider"
         ]
       },
       "TimelineEntry": {

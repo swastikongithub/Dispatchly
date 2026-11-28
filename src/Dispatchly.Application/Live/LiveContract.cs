@@ -48,7 +48,10 @@ public static class LiveMessages
     /// <summary>rider:{id}. (<see cref="RiderTaskView"/>, at) when the task changes, is taken away or is delivered.</summary>
     public const string TaskChanged = "task:changed";
 
-    /// <summary>order:{code}. (<see cref="SupportMessageView"/>, at) for each message added to the order's support chat.</summary>
+    /// <summary>
+    /// order:{code} for the customer's chat, rider:{id} for the order's rider's chat.
+    /// (<see cref="SupportMessageView"/>, at) for each message added to the chat.
+    /// </summary>
     public const string SupportMessage = "support:message";
 
     /// <summary>dispatch. (<see cref="SupportChat"/>, at) for each message added to any support chat.</summary>

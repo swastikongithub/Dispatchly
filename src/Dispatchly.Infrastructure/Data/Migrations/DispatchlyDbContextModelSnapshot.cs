@@ -395,6 +395,12 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("order_id");
 
+                    b.Property<string>("Party")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("party");
+
                     b.Property<string>("Sender")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -404,8 +410,8 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_support_messages");
 
-                    b.HasIndex("OrderId")
-                        .HasDatabaseName("ix_support_messages_order_id");
+                    b.HasIndex("OrderId", "Party")
+                        .HasDatabaseName("ix_support_messages_order_id_party");
 
                     b.ToTable("support_messages");
                 });
