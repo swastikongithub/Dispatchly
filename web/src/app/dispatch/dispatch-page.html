@@ -46,6 +46,24 @@
       </div>
     }
     <button
+      #supportButton
+      type="button"
+      uiButton="menu"
+      class="support-button"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="supportOpen()"
+      [attr.aria-label]="supportLabel()"
+      (click)="toggleSupport()"
+    >
+      <svg lucideMessageCircle aria-hidden="true"></svg>
+      @if (!sheet()) {
+        <span>Support</span>
+      }
+      @if (inbox.waiting(); as waiting) {
+        <span class="count">{{ waiting }}</span>
+      }
+    </button>
+    <button
       type="button"
       uiAvatar
       size="button"
@@ -70,6 +88,14 @@
         />
       }
     </div>
+  }
+
+  @if (supportOpen()) {
+    <app-support-panel
+      [style.--panel-top.px]="panelTop()"
+      (closed)="closeSupport(true)"
+      (show)="showOrder($event)"
+    />
   }
 
   <div #controls class="bottom">

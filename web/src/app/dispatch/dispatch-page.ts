@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -11,7 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { LucideChevronDown } from '@lucide/angular';
+import { LucideChevronDown, LucideMessageCircle } from '@lucide/angular';
+import type { SupportChat } from '../core/support/support-thread';
 import { DemoSession } from '../core/auth/demo-session';
 import { LiveHub, type HubState } from '../core/live/live-hub';
 import { tokens } from '../tokens';
@@ -32,6 +34,8 @@ import { OrdersPanel } from './orders-panel';
 import type { OrderSummary } from './queue';
 import { SearchPalette } from './search-palette';
 import { SelectedRider } from './selected-rider';
+import { SupportInbox } from './support-inbox';
+import { SupportPanel } from './support-panel';
 import { Toasts } from './toasts';
 
 const ms = (duration: string) => parseFloat(duration);
@@ -58,25 +62,29 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
     Legend,
     LiveMap,
     LucideChevronDown,
+    LucideMessageCircle,
     MapControls,
     NgTemplateOutlet,
     OrdersPanel,
     SearchPalette,
     SelectedRider,
     Stat,
+    SupportPanel,
     Toasts,
     Wordmark,
   ],
-  providers: [DispatchStore],
+  providers: [DispatchStore, SupportInbox],
   templateUrl: './dispatch-page.html',
   styleUrl: './dispatch-page.css',
   host: {
     class: 'theme-dark',
     '(document:keydown)': 'onKey($event)',
+    '(document:pointerdown)': 'pointerDown($event)',
   },
 })
 export class DispatchPage {
   protected readonly store = inject(DispatchStore);
+  protected readonly inbox = inject(SupportInbox);
   private readonly session = inject(DemoSession);
 
   protected readonly map = viewChild.required(LiveMap);
@@ -87,6 +95,20 @@ export class DispatchPage {
   private readonly controls = viewChild.required<ElementRef<HTMLElement>>('controls');
   private readonly bottomSheet = viewChild(BottomSheet);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly supportButton = viewChild.required<string, ElementRef<HTMLElement>>(
+    'supportButton',
+    { read: ElementRef },
+  );
+  private readonly supportPanel = viewChild<SupportPanel, ElementRef<HTMLElement>>(SupportPanel, {
+    read: ElementRef,
+  });
+  private readonly injector = inject(Injector);
+
+  protected readonly supportOpen = signal(false);
+  protected readonly supportLabel = computed(() => {
+    const waiting = this.inbox.waiting();
+    return waiting > 0 ? `Support, ${waiting} need a reply` : 'Support';
+  });
 
   /** The screen's height, where the top bar ends, and (small screens) where the map controls end. */
   private readonly screenHeight = signal(innerHeight);
@@ -221,6 +243,9 @@ export class DispatchPage {
       onConnect: async (connection) => {
         this.store.holdMessages();
         await connection.invoke('JoinDispatch');
+        // Chats are only ever added to, so they merge without waiting for the snapshot.
+        void this.inbox.load();
+        void this.inbox.open()?.load();
         await this.store.loadSnapshot().catch(() => {});
       },
       onUnauthorized: () => this.session.expire(),
@@ -230,6 +255,7 @@ export class DispatchPage {
       this.store.onOrderChanged(order, at),
     );
     hub.on('stats:changed', (stats: LiveStats, at: string) => this.store.onStatsChanged(stats, at));
+    hub.on('support:changed', (chat: SupportChat) => this.inbox.onChanged(chat));
     // Sign in first, so the snapshot request carries the token.
     void this.session.signIn('Dispatcher').then(
       () => hub.start(),
@@ -264,6 +290,46 @@ export class DispatchPage {
     this.store.clearSelection();
   }
 
+  protected toggleSupport(): void {
+    if (this.supportOpen()) {
+      this.closeSupport(true);
+      return;
+    }
+    this.supportOpen.set(true);
+    afterNextRender(
+      () => {
+        const panel = this.supportPanel()?.nativeElement;
+        (
+          panel?.querySelector<HTMLElement>('[data-code], input') ?? panel?.querySelector('button')
+        )?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Esc, the close button, Show on map or a click outside. Focus goes back to Support when it was inside. */
+  protected closeSupport(restoreFocus: boolean): void {
+    if (!this.supportOpen()) return;
+    const active = document.activeElement;
+    const inside = active === document.body || this.supportPanel()?.nativeElement.contains(active);
+    this.supportOpen.set(false);
+    if (restoreFocus && inside) this.supportButton().nativeElement.focus();
+  }
+
+  protected showOrder(code: string): void {
+    this.store.selectOrder(code);
+    this.closeSupport(true);
+  }
+
+  protected pointerDown(event: PointerEvent): void {
+    if (!this.supportOpen()) return;
+    const target = event.target as Node | null;
+    const inside =
+      this.supportPanel()?.nativeElement.contains(target) ||
+      this.supportButton().nativeElement.contains(target);
+    if (!inside) this.closeSupport(false);
+  }
+
   protected searchOrders(): void {
     this.search().focus();
   }
@@ -276,7 +342,10 @@ export class DispatchPage {
     const onMap = !!target?.closest('.maplibregl-canvas-container, .maplibregl-canvas');
     switch (event.key) {
       case 'Escape':
-        if (this.store.selection()) {
+        if (this.supportOpen()) {
+          event.preventDefault();
+          this.closeSupport(true);
+        } else if (this.store.selection()) {
           event.preventDefault();
           this.close();
         }

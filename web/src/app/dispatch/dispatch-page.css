@@ -152,6 +152,18 @@ button.live {
   border-radius: var(--radius-panel);
 }
 
+/* Support's count of chats that need a reply. The panel places itself (support-panel.ts). */
+/* The pill's padding stays out of the line, so the button keeps its height with or without it. */
+.support-button .count {
+  margin-block: calc(var(--spacing-2) * -1);
+  padding: var(--spacing-2) var(--spacing-6);
+  border-radius: var(--radius-pill);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
 /* Legend and map controls */
 .bottom {
   display: flex;
@@ -176,10 +188,16 @@ button.live {
 .overlay.compact .top-bar {
   gap: var(--spacing-10) var(--spacing-12);
 }
+/* Support sits beside the search on the second row; the first stays brand, Live and account.
+   The basis is too wide to fit after them, and leaves room for Support. */
 .overlay.compact .search {
   order: 1;
-  flex-basis: 100%;
+  flex: 1 1 70%;
+  min-width: 0;
   max-width: none;
+}
+.overlay.compact .support-button {
+  order: 1;
 }
 .overlay.compact .stats {
   order: 2;

@@ -74,6 +74,7 @@ const isApple =
       color: var(--ui-text-primary);
       font: inherit;
       font-size: var(--text-ui);
+      text-overflow: ellipsis;
     }
     input::placeholder {
       color: var(--ui-text-muted);
@@ -89,6 +90,12 @@ const isApple =
       border-radius: var(--radius-kbd);
       padding: var(--spacing-2) var(--spacing-6);
       white-space: nowrap;
+    }
+    /* No keyboard shortcut on a touch screen. */
+    @media (hover: none) {
+      kbd {
+        display: none;
+      }
     }
     .field:has(input:disabled) {
       color: var(--ui-text-disabled);
