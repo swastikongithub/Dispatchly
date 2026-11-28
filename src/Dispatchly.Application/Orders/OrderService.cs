@@ -54,6 +54,42 @@ public sealed class OrderService(
         return await GetAsync(order.Code, new Viewer(Role.Customer, CustomerId: customerId), ct);
     }
 
+    /// <summary>The customer cancels their order before pickup. Its rider, if any, is free again.</summary>
+    public async Task<OrderDetails> CancelAsync(string code, int customerId, CancellationToken ct)
+    {
+        Order order;
+        int? riderId;
+        await using (var transaction = await store.BeginTransactionAsync(ct))
+        {
+            order = await LockOwnOrderAsync(code, customerId, ct);
+            riderId = order.RiderId;
+            order.Cancel(clock.GetUtcNow());
+            await store.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        await live.OrderCancelledAsync(order, riderId, ct);
+        return await GetAsync(code, new Viewer(Role.Customer, CustomerId: customerId), ct);
+    }
+
+    /// <summary>The customer rates their delivered order, once.</summary>
+    public async Task<OrderDetails> RateAsync(string code, int customerId, int stars, CancellationToken ct)
+    {
+        await using (var transaction = await store.BeginTransactionAsync(ct))
+        {
+            var order = await LockOwnOrderAsync(code, customerId, ct);
+            order.Rate(stars);
+            await store.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        return await GetAsync(code, new Viewer(Role.Customer, CustomerId: customerId), ct);
+    }
+
+    /// <summary>Someone else's order is 404, as with <see cref="GetAsync"/>, so codes can't be probed.</summary>
+    private async Task<Order> LockOwnOrderAsync(string code, int customerId, CancellationToken ct) =>
+        (OrderCode.IsValid(code) ? await store.LockOrderAsync(code, ct) : null) is { } order && order.CustomerId == customerId
+            ? order
+            : throw new NotFoundException($"Order {code} not found.");
+
     public async Task<OrderDetails> ReassignAsync(string code, CancellationToken ct)
     {
         await assignment.ReassignAsync(code, ct);
