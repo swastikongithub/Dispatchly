@@ -98,6 +98,9 @@ internal sealed class SafeLiveEvents(LivePublisher publisher, ILogger<SafeLiveEv
     public Task RiderAssignedAsync(Order order, int? previousRiderId, CancellationToken ct) =>
         PublishAsync(order, token => publisher.RiderAssignedAsync(order, previousRiderId, token));
 
+    public Task OrderCancelledAsync(Order order, int? releasedRiderId, CancellationToken ct) =>
+        PublishAsync(order, token => publisher.OrderCancelledAsync(order, releasedRiderId, token));
+
     private async Task PublishAsync(Order order, Func<CancellationToken, Task> publish)
     {
         using var timeout = new CancellationTokenSource(Timeout);
