@@ -24,7 +24,7 @@ import { tokens } from '../tokens';
  * pointer and late ring fade in or out, and `opacity` (0-1) for fading in and dimming.
  */
 
-export type MarkerView = 'dashboard' | 'tracking';
+export type MarkerView = 'dashboard' | 'tracking' | 'rider';
 export type DashboardRiderStatus = 'available' | 'on-delivery' | 'late';
 type Theme = 'dark' | 'light';
 
@@ -141,7 +141,12 @@ export function addMarkers(map: MapLibreMap, theme: Theme, view: MarkerView): ()
   }
   const s = viewScale(view);
   const land = tokens.color.map[theme].land;
-  const layers = view === 'dashboard' ? dashboardLayers(map, s, land) : trackingLayers(map, s);
+  const layers =
+    view === 'dashboard'
+      ? dashboardLayers(map, s, land)
+      : view === 'tracking'
+        ? trackingLayers(map, s)
+        : riderLayers(map, s);
   for (const layer of layers) if (!map.getLayer(layer.id)) map.addLayer(layer);
   return view === 'dashboard' ? pulse(map, 'new-order-ring', 'new-order-ring-outer') : () => {};
 }
@@ -492,19 +497,29 @@ export interface MarkerExtent {
 export function selectedRiderExtent(label: string): MarkerExtent {
   const { pill, selected } = geometry.dashboard;
   const s = viewScale('dashboard');
-  let text = 0;
-  const context = document.createElement('canvas').getContext('2d');
-  if (context) {
-    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-text');
-    context.font = `${pill.weight} ${pill.fontSize * s}px ${font || family}`;
-    text = context.measureText(label).width;
-  }
+  const text = textWidth(label, pill.weight, pill.fontSize * s);
   return {
     left: -selected.haloR * s,
     top: Math.min(pill.offset[1], -selected.haloR) * s,
     right: Math.max((pill.offset[0] + 2 * pill.radius) * s + text, selected.haloR * s),
     bottom: Math.max(pill.offset[1] + pill.height, selected.haloR) * s,
   };
+}
+
+/** Half the width of a place's name pill on the rider map: the label between the round ends. */
+export function riderPillHalfWidth(label: string): number {
+  const { pill } = geometry.rider;
+  const s = viewScale('rider');
+  return textWidth(label, pill.weight, pill.fontSize * s) / 2 + pill.radius * s;
+}
+
+/** A label's width in px, in the page's text font. */
+function textWidth(label: string, weight: number, size: number): number {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return 0;
+  const font = getComputedStyle(document.documentElement).getPropertyValue('--font-text');
+  context.font = `${weight} ${size}px ${font || family}`;
+  return context.measureText(label).width;
 }
 
 /** A rider's look for each dashboard status, in px: what `color` and `radius` fade between. */
@@ -707,11 +722,159 @@ function trackingLayers(map: MapLibreMap, s: number): LayerSpecification[] {
 }
 
 /**
+ * The rider app's dark map (PLAN.md §5.4, designs/html/rider.html): the dashed orange route over a
+ * dark casing, the restaurant's light square, the drop's ring, light pills above both, and the
+ * rider in orange with a halo. `places` carries kind `restaurant` | `drop` with a `label`;
+ * `riders` the rider alone, with `waiting` while she waits for orders (the radar rings).
+ */
+function riderLayers(map: MapLibreMap, s: number): LayerSpecification[] {
+  const g = geometry.rider;
+  const dark = tokens.color.marker.dark;
+  const { land, casing } = tokens.color.map.dark;
+  const orange = accent.orange;
+  const r = g.restaurant;
+  image(map, 'marker-restaurant', (r.size + r.stroke) * s, (c) => {
+    roundedSquare(c, r.size * s, r.radius * s);
+    c.fillStyle = status.restaurantPin;
+    c.fill();
+    c.lineWidth = r.stroke * s;
+    c.strokeStyle = land;
+    c.stroke();
+  });
+  pill(map, 'marker-pill', g.pill.height * s, dark.pill);
+  const n = geometry.dashboard.newOrder;
+  image(map, 'marker-ring-dashed', 2 * (n.outerRingR + n.ringStroke) * s, (c) => {
+    c.beginPath();
+    c.arc(0, 0, n.ringR * s, 0, Math.PI * 2);
+    c.setLineDash(n.ringDash.split(' ').map((d) => Number(d) * s));
+    c.lineWidth = n.ringStroke * s;
+    c.strokeStyle = orange;
+    c.stroke();
+  });
+  image(map, 'marker-ring', 2 * (n.outerRingR + n.outerRingStroke) * s, (c) => {
+    c.beginPath();
+    c.arc(0, 0, n.outerRingR * s, 0, Math.PI * 2);
+    c.lineWidth = n.outerRingStroke * s;
+    c.strokeStyle = orange;
+    c.stroke();
+  });
+  const ring = (id: string, icon: string, opacity: number): LayerSpecification => ({
+    id,
+    type: 'symbol',
+    source: 'dispatch-riders',
+    filter: ['==', ['get', 'waiting'], true],
+    layout: { 'icon-image': icon, 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    paint: { 'icon-opacity': opacity },
+  });
+  const line = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  const pillPadding = ((g.pill.height - g.pill.fontSize) / 2) * s;
+  const pillLayer = (id: string, k: string, above: number): LayerSpecification => ({
+    id,
+    type: 'symbol',
+    source: 'dispatch-places',
+    filter: ['all', kind(k), ['has', 'label']],
+    layout: {
+      'text-field': ['get', 'label'],
+      'text-font': [`${family} SemiBold`, family],
+      'text-size': g.pill.fontSize * s,
+      'text-anchor': 'bottom',
+      'text-offset': [0, -(above + pillPadding) / (g.pill.fontSize * s)],
+      'text-allow-overlap': true,
+      'icon-image': 'marker-pill',
+      'icon-text-fit': 'both',
+      'icon-text-fit-padding': [pillPadding, 0, pillPadding, 0],
+      'icon-allow-overlap': true,
+    },
+    paint: { 'text-color': dark.pillText },
+  });
+
+  return [
+    {
+      id: 'route-casing',
+      type: 'line',
+      source: 'dispatch-routes',
+      filter: kind('active'),
+      layout: line,
+      paint: { 'line-color': casing, 'line-width': g.route.casing * s },
+    },
+    {
+      id: 'route-active',
+      type: 'line',
+      source: 'dispatch-routes',
+      filter: kind('active'),
+      layout: line,
+      paint: {
+        'line-color': orange,
+        'line-width': g.route.width * s,
+        'line-dasharray': dash(g.route.dash, g.route.width),
+      },
+    },
+    ring('radar-ring-outer', 'marker-ring', n.outerRingOpacity),
+    ring('radar-ring', 'marker-ring-dashed', n.ringOpacity),
+    {
+      id: 'restaurants',
+      type: 'symbol',
+      source: 'dispatch-places',
+      filter: kind('restaurant'),
+      layout: { 'icon-image': 'marker-restaurant', 'icon-allow-overlap': true },
+    },
+    {
+      id: 'drop',
+      type: 'circle',
+      source: 'dispatch-places',
+      filter: kind('drop'),
+      paint: {
+        'circle-radius': g.drop.r * s,
+        'circle-color': land,
+        'circle-stroke-width': g.drop.stroke * s,
+        'circle-stroke-color': dark.pill,
+      },
+    },
+    {
+      id: 'drop-dot',
+      type: 'circle',
+      source: 'dispatch-places',
+      filter: kind('drop'),
+      paint: { 'circle-radius': g.drop.dotR * s, 'circle-color': dark.pill },
+    },
+    pillLayer('restaurant-pill', 'restaurant', (r.size / 2 + r.stroke) * s),
+    pillLayer('drop-pill', 'drop', (g.drop.r + g.drop.stroke) * s),
+    // The rider over everything, as the design draws her last.
+    {
+      id: 'self-halo',
+      type: 'circle',
+      source: 'dispatch-riders',
+      paint: {
+        'circle-radius': g.self.haloR * s,
+        'circle-color': orange,
+        'circle-opacity': g.self.haloOpacity,
+      },
+    },
+    {
+      id: 'self',
+      type: 'circle',
+      source: 'dispatch-riders',
+      paint: {
+        'circle-radius': g.self.r * s,
+        'circle-color': orange,
+        'circle-stroke-width': g.self.stroke * s,
+        'circle-stroke-color': dark.pill,
+      },
+    },
+  ] as LayerSpecification[];
+}
+
+/**
  * The tracking map's radar around the restaurant while the order searches for a rider (PLAN.md
  * §5.3): the needs-rider pulse on the `search-ring` layers. Returns a function that stops it.
  */
 export function searchPulse(map: MapLibreMap): () => void {
   return pulse(map, 'search-ring', 'search-ring-outer');
+}
+
+/** The rider app's radar around the rider while she waits for orders (PLAN.md §5.4). */
+export function radarPulse(map: MapLibreMap): () => void {
+  return pulse(map, 'radar-ring', 'radar-ring-outer');
 }
 
 /**

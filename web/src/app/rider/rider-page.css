@@ -1,0 +1,225 @@
+/* Rider app (PLAN.md §5.4, designs/html/rider.html). Values come from design-tokens.json. */
+
+:host {
+  position: relative;
+  display: block;
+  height: 100dvh;
+  overflow: clip;
+  background: var(--ui-canvas);
+  color: var(--ui-text-primary);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.top-bar {
+  position: absolute;
+  top: var(--spacing-phone-overlay-inset);
+  left: var(--spacing-phone-overlay-inset);
+  right: var(--spacing-phone-overlay-inset);
+  z-index: 1;
+}
+
+.recenter {
+  position: absolute;
+  top: calc(var(--top-bar-bottom, 0px) + var(--spacing-phone-overlay-inset));
+  right: var(--spacing-phone-overlay-inset);
+  z-index: 1;
+}
+
+.sheet {
+  z-index: 2;
+  max-height: calc(100% - var(--top-bar-bottom, 0px) - var(--spacing-12));
+}
+/* Desktop: a panel floating on the left under the top bar, as on the tracking page. */
+.panel {
+  position: absolute;
+  top: calc(var(--top-bar-bottom, 0px) + var(--spacing-12));
+  left: var(--spacing-phone-overlay-inset);
+  z-index: 2;
+  box-sizing: border-box;
+  max-height: calc(
+    100% - var(--top-bar-bottom, 0px) - var(--spacing-12) - var(--spacing-phone-overlay-inset)
+  );
+  width: var(--spacing-tracking-desktop-sheet-width);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-24) var(--spacing-20);
+  border-radius: var(--radius-card);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+.tags {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-10);
+  font-size: var(--text-meta);
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-screen-title);
+  font-weight: var(--text-screen-title--font-weight);
+  letter-spacing: var(--text-screen-title--letter-spacing);
+  text-wrap: balance;
+}
+.sub {
+  margin: var(--spacing-4) 0 0;
+  font-size: var(--text-body-small);
+  color: var(--ui-text-secondary);
+}
+.retry {
+  align-self: flex-start;
+}
+
+/* The items and payment, and the delivery code: a soft card each. */
+.card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-12);
+  background: var(--ui-raised-soft);
+  border-radius: var(--radius-card-small);
+  padding: var(--spacing-12) var(--spacing-14);
+}
+.card-main,
+.drop-text {
+  min-width: 0;
+}
+.card-side {
+  flex: none;
+  text-align: right;
+}
+.strong {
+  display: block;
+  font-size: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
+}
+.detail,
+.ride {
+  font-size: var(--text-meta);
+  color: var(--ui-text-secondary);
+}
+.clip {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-title {
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-body);
+}
+.side-detail {
+  font-size: var(--text-caption);
+  color: var(--ui-text-secondary);
+}
+
+.drop-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+.row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-row-icon);
+  height: var(--spacing-row-icon);
+  border-radius: var(--radius-circle);
+  background: var(--ui-raised-strong);
+  color: var(--ui-icon);
+}
+.row-icon svg {
+  width: var(--spacing-18);
+  height: var(--spacing-18);
+}
+.drop-text {
+  flex: 1;
+}
+.ride {
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: var(--spacing-8);
+}
+.actions > * {
+  flex: 1;
+}
+
+/* The 4-digit code the customer reads out, set as they see it on the tracking page. */
+.code {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--spacing-8);
+  padding: var(--spacing-8) var(--spacing-12);
+  border: var(--border-width-hairline) solid var(--ui-input-border);
+  border-radius: var(--radius-control);
+  background: var(--ui-input);
+  color: var(--ui-text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-delivery-code);
+  font-weight: var(--text-delivery-code--font-weight);
+  letter-spacing: var(--text-delivery-code--letter-spacing);
+  font-variant-numeric: tabular-nums;
+}
+.code:focus-visible {
+  outline: var(--focus-width) solid var(--ui-focus);
+  outline-offset: var(--focus-offset);
+}
+.code[aria-invalid='true'] {
+  border-color: var(--ui-late);
+}
+.code.shake {
+  animation: shake var(--duration-code-shake) var(--ease-standard);
+}
+@keyframes shake {
+  25% {
+    transform: translateX(calc(var(--spacing-6) * -1));
+  }
+  75% {
+    transform: translateX(var(--spacing-6));
+  }
+}
+
+.alert {
+  margin: 0;
+  font-size: var(--text-ui);
+  color: var(--ui-late-text);
+}
+.report {
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code.shake {
+    animation: none;
+  }
+}

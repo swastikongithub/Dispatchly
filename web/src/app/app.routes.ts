@@ -17,6 +17,11 @@ export const routes: Routes = [
     loadComponent: () => import('./tracking/tracking-page').then((m) => m.TrackingPage),
   },
   {
+    path: 'rider',
+    title: 'Rider · Dispatchly',
+    loadComponent: () => import('./rider/rider-page').then((m) => m.RiderPage),
+  },
+  {
     path: 'styleguide',
     title: 'Styleguide · Dispatchly',
     loadComponent: () => import('./styleguide/styleguide').then((m) => m.Styleguide),

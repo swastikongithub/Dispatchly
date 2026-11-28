@@ -1,0 +1,177 @@
+<app-rider-map
+  class="map"
+  [padding]="mapPadding()"
+  [dimmed]="store.phase() === 'ready' && !online()"
+  [style.--credit-bottom.px]="creditBottom()"
+/>
+
+<app-rider-top-bar #topBar class="top-bar" [switching]="switching()" (toggled)="toggleOnline()" />
+
+@if (!map().following()) {
+  <div class="recenter">
+    <button
+      type="button"
+      uiIconButton="floating"
+      aria-label="Recenter map"
+      (click)="map().recenter()"
+    >
+      <svg lucideLocateFixed aria-hidden="true"></svg>
+    </button>
+  </div>
+}
+
+@if (panel()) {
+  <section uiPanel class="panel" aria-label="Current task">
+    <ng-container *ngTemplateOutlet="content" />
+  </section>
+} @else {
+  <section uiBottomSheet class="sheet" [(snap)]="sheetSnap" aria-label="Current task">
+    <ng-container *ngTemplateOutlet="content" />
+  </section>
+}
+
+<p class="sr-only" aria-live="polite">{{ announced() }}</p>
+
+<ng-template #content>
+  @switch (store.phase()) {
+    @case ('loading') {
+      <header class="head" uiSheetPeek aria-busy="true">
+        <div>
+          <h1 class="title"><span class="ui-skeleton">Waiting for orders</span></h1>
+          <p class="sub"><span class="ui-skeleton">Go online to get orders.</span></p>
+        </div>
+      </header>
+    }
+    @case ('failed') {
+      <header class="head" uiSheetPeek>
+        <div>
+          <h1 class="title">Couldn’t load your day</h1>
+          <p class="sub">Check your connection, then try again.</p>
+        </div>
+        <button type="button" uiButton="secondary" class="retry" (click)="store.load()">
+          Try again
+        </button>
+      </header>
+    }
+    @default {
+      @if (task(); as task) {
+        @if (pickupStep()) {
+          <header class="head" uiSheetPeek>
+            <div class="tags">
+              <span class="step">
+                <ui-chip size="lg" [strong]="true">Pick up</ui-chip>
+                <span class="order">Order #{{ task.code }}</span>
+              </span>
+              <ui-chip tone="available" size="lg">{{ ready() }}</ui-chip>
+            </div>
+            <div>
+              <h1 class="title">{{ task.restaurant.name }}</h1>
+              <p class="sub">{{ task.restaurant.address }}</p>
+            </div>
+          </header>
+          <div class="card">
+            <div class="card-main">
+              <div class="strong">{{ items()?.count }}</div>
+              <div class="detail clip">{{ items()?.line }}</div>
+            </div>
+            <div class="card-side">
+              <div class="side-title">{{ payment()?.title }}</div>
+              <div class="side-detail">{{ payment()?.detail }}</div>
+            </div>
+          </div>
+          <div class="drop-row">
+            <span class="row-icon"><svg lucideMapPin aria-hidden="true"></svg></span>
+            <div class="drop-text">
+              <div class="strong">Drop · {{ task.drop.area }}</div>
+              <div class="detail">{{ drop() }}</div>
+            </div>
+            <span class="ride">≈ {{ task.dropRideMinutes }} min</span>
+          </div>
+          <div class="actions">
+            <a uiButton="secondary" size="lg" [href]="callCafe()">
+              <svg lucidePhone aria-hidden="true"></svg>Call café
+            </a>
+            <a uiButton="secondary" size="lg" [href]="navigate()" target="_blank" rel="noopener">
+              <svg lucideNavigation2 aria-hidden="true"></svg>Navigate
+            </a>
+          </div>
+          <ui-slide-to-confirm
+            label="Slide to confirm pickup"
+            [loading]="confirming() === 'pickup'"
+            (confirm)="confirmPickup()"
+          />
+        } @else {
+          <header class="head" uiSheetPeek>
+            <div class="tags">
+              <span class="step">
+                <ui-chip size="lg" [strong]="true">Drop</ui-chip>
+                <span class="order">Order #{{ task.code }}</span>
+              </span>
+            </div>
+            <div>
+              <h1 class="title">{{ customer() }}</h1>
+              <p class="sub">{{ task.drop.address }}</p>
+            </div>
+          </header>
+          <div class="card code-card">
+            <div class="card-main">
+              <label class="strong" for="delivery-code">Ask for the delivery code</label>
+              <input
+                #codeField
+                id="delivery-code"
+                class="code"
+                [class.shake]="shaking()"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="4"
+                placeholder="····"
+                [attr.aria-invalid]="wrongCode() || null"
+                [attr.aria-describedby]="wrongCode() ? 'code-error' : null"
+                [value]="code()"
+                (input)="setCode(codeField.value)"
+              />
+            </div>
+            <div class="card-side">
+              <div class="side-title">{{ payment()?.title }}</div>
+              <div class="side-detail">{{ payment()?.detail }}</div>
+            </div>
+          </div>
+          @if (wrongCode()) {
+            <p id="code-error" class="alert" role="alert">
+              That code doesn’t match. Check it with the customer.
+            </p>
+          }
+          <div class="actions">
+            <a uiButton="secondary" size="lg" [href]="navigate()" target="_blank" rel="noopener">
+              <svg lucideNavigation2 aria-hidden="true"></svg>Navigate
+            </a>
+          </div>
+          <ui-slide-to-confirm
+            label="Slide to confirm delivery"
+            [disabled]="code().length !== 4"
+            [loading]="confirming() === 'delivery'"
+            (confirm)="confirmDelivery()"
+          />
+        }
+        @if (confirmError()) {
+          <p class="alert" role="alert">{{ confirmError() }}</p>
+        }
+      } @else if (online()) {
+        <header class="head" uiSheetPeek>
+          <h1 class="title">Waiting for orders near you</h1>
+        </header>
+      } @else {
+        <header class="head" uiSheetPeek>
+          <div>
+            <h1 class="title">You’re offline</h1>
+            <p class="sub">Go online to get orders.</p>
+          </div>
+        </header>
+      }
+      @if (switchError()) {
+        <p class="alert" role="alert">{{ switchError() }}</p>
+      }
+    }
+  }
+</ng-template>
