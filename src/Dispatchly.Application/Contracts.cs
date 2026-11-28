@@ -69,6 +69,8 @@ public sealed record OrderDetails(
     DateTimeOffset? AssignedAt,
     DateTimeOffset? PickedUpAt,
     DateTimeOffset? DeliveredAt,
+    /// <summary>The customer's stars, once they've rated the delivery.</summary>
+    int? Rating,
     IReadOnlyList<TimelineEntry> Timeline);
 
 public sealed record RestaurantStop(int Id, string Name, string Area, string Address, string Phone, Position Location);
@@ -119,6 +121,8 @@ public sealed record DropRequest(
     [Required, StringLength(200, MinimumLength = 1)] string Address,
     [Required, StringLength(80, MinimumLength = 1)] string Area,
     [StringLength(40)] string? Label);
+
+public sealed record RateOrderRequest([Range(1, Order.MaxStars)] int Stars);
 
 // ---- Restaurants ----------------------------------------------------------------------------
 
