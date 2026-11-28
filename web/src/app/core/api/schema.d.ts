@@ -291,6 +291,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{code}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{code}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RateOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderDetails"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{code}/reassign/candidates": {
         parameters: {
             query?: never;
@@ -894,10 +1017,12 @@ export interface components {
             pickedUpAt: null | string;
             /** Format: date-time */
             deliveredAt: null | string;
+            /** Format: int32 */
+            rating: null | number;
             timeline: components["schemas"]["TimelineEntry"][];
         };
         /** @enum {unknown} */
-        OrderEventType: "Placed" | "Assigned" | "Reassigned" | "ArrivedAtRestaurant" | "PickedUp" | "OnTheWay" | "Delivered";
+        OrderEventType: "Placed" | "Assigned" | "Reassigned" | "ArrivedAtRestaurant" | "PickedUp" | "OnTheWay" | "Delivered" | "Cancelled";
         OrderLine: {
             menuItemId: string;
             name: string;
@@ -973,6 +1098,10 @@ export interface components {
             at: string;
             riders: (number | string)[][];
             stats: components["schemas"]["LiveStats"];
+        };
+        RateOrderRequest: {
+            /** Format: int32 */
+            stars: number;
         };
         ReassignCandidate: {
             /** Format: int32 */
