@@ -1,4 +1,5 @@
 using Dispatchly.Domain.Orders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application.Abstractions;
 
@@ -14,6 +15,12 @@ public interface ILiveEvents
 
     /// <summary>The order went to a rider, taken from <paramref name="previousRiderId"/> on a reassignment.</summary>
     Task RiderAssignedAsync(Order order, int? previousRiderId, CancellationToken ct);
+
+    /// <summary>The customer cancelled the order; <paramref name="releasedRiderId"/>, if any, was on it and is free again.</summary>
+    Task OrderCancelledAsync(Order order, int? releasedRiderId, CancellationToken ct);
+
+    /// <summary>Messages were added to the order's support chat, oldest first.</summary>
+    Task SupportMessagesAsync(string code, IReadOnlyList<SupportMessage> added, CancellationToken ct);
 }
 
 /// <summary>Sends a message to a SignalR group. SignalR implements it in the Api.</summary>

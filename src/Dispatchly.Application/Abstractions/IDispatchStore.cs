@@ -3,6 +3,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application.Abstractions;
 
@@ -17,6 +18,8 @@ public interface IDispatchStore
     Task SaveChangesAsync(CancellationToken ct);
 
     void Add(Order order);
+
+    void Add(SupportMessage message);
 
     Task<int> NextOrderNumberAsync(CancellationToken ct);
 

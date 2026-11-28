@@ -1,8 +1,10 @@
+using Dispatchly.Application.Abstractions;
 using Dispatchly.Domain.Dispatch;
 using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 
 namespace Dispatchly.Application;
 
@@ -24,9 +26,14 @@ internal static class Views
         order.SearchRadiusMeters,
         order.CreatedAt,
         order.PromisedBy,
-        order.EstimatedDeliveryAt);
+        order.EstimatedDeliveryAt,
+        order.RestaurantId,
+        order.Restaurant.Location.ToPosition(),
+        order.DropLocation.ToPosition(),
+        [.. order.Route.Select(ToPosition)]);
 
-    public static OrderDetails ToDetails(this Order order, Viewer viewer)
+    /// <summary>The rider's phone goes to dispatchers and to the customer who placed the order.</summary>
+    public static OrderDetails ToDetails(this Order order, Viewer viewer, IStreetNames streets)
     {
         var isOwner = viewer.Role == Role.Customer && viewer.CustomerId == order.CustomerId;
         return new OrderDetails(
@@ -36,7 +43,7 @@ internal static class Views
             order.MinutesLate,
             order.Restaurant.ToStop(),
             order.ToDrop(),
-            order.Rider?.ToCard(includePhone: viewer.Role == Role.Dispatcher),
+            order.Rider?.ToCard(includePhone: isOwner || viewer.Role == Role.Dispatcher, streets),
             order.Items.ToLines(),
             order.TotalPaise,
             order.Payment,
@@ -52,6 +59,7 @@ internal static class Views
             order.AssignedAt,
             order.PickedUpAt,
             order.DeliveredAt,
+            order.Rating,
             [.. order.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(ToTimeline)]);
     }
 
@@ -79,7 +87,7 @@ internal static class Views
         rider.Location.ToPosition(),
         rider.Bearing);
 
-    public static LiveRider ToLive(this Rider rider, string? orderCode) => new(
+    public static LiveRider ToLive(this Rider rider, string? orderCode, int deliveriesToday) => new(
         rider.Id,
         rider.Name,
         rider.Vehicle,
@@ -89,7 +97,14 @@ internal static class Views
         rider.Location.ToPosition(),
         rider.Bearing,
         orderCode,
-        rider.OnlineSince);
+        rider.OnlineSince,
+        deliveriesToday);
+
+    public static RestaurantPin ToPin(this Restaurant restaurant) =>
+        new(restaurant.Id, restaurant.Name, restaurant.Area, restaurant.Location.ToPosition());
+
+    public static ReassignCandidate ToCandidate(this Rider rider, double distanceMeters) =>
+        new(rider.Id, rider.Name, rider.Vehicle, rider.Plate, Math.Round(distanceMeters));
 
     public static RiderPoint ToPoint(this Rider rider) => new(
         rider.Id,
@@ -114,7 +129,7 @@ internal static class Views
     private static DropStop ToDrop(this Order order) => new(
         order.Customer?.Name.Split(' ', 2)[0], order.DropLabel, order.DropAddress, order.DropArea, order.DropLocation.ToPosition());
 
-    private static RiderCard ToCard(this Rider rider, bool includePhone) => new(
+    private static RiderCard ToCard(this Rider rider, bool includePhone, IStreetNames streets) => new(
         rider.Id,
         rider.Name,
         rider.Vehicle,
@@ -122,7 +137,8 @@ internal static class Views
         includePhone ? rider.Phone : null,
         rider.Status,
         rider.Location.ToPosition(),
-        rider.Bearing);
+        rider.Bearing,
+        streets.Near(rider.Location));
 
     private static OrderLine[] ToLines(this IReadOnlyList<OrderItem> items) =>
         [.. items.Select(i => new OrderLine(i.MenuItemId, i.Name, i.Quantity, i.UnitPricePaise))];
@@ -136,6 +152,18 @@ internal static class Views
         e.Data.DistanceMeters,
         e.Data.PreviousRiderId,
         e.Data.PreviousRiderName);
+
+    public static SupportMessageView ToView(this SupportMessage message, string code) =>
+        new(message.Id, code, message.Sender, message.Body, message.At);
+
+    /// <summary>The inbox row for an order (restaurant and customer loaded) whose latest message is <paramref name="last"/>.</summary>
+    public static SupportChat ToSupportChat(this Order order, SupportMessage last) => new(
+        order.Code,
+        order.Status,
+        order.Customer.Name,
+        order.Restaurant.Name,
+        last.Sender != SupportSender.Dispatcher,
+        last.ToView(order.Code));
 
     public static double? RemainingMeters(this Order order)
     {

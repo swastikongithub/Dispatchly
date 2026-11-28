@@ -179,6 +179,80 @@ public sealed class OrderTests
     }
 
     [Fact]
+    public void Cancelling_before_pickup_frees_the_rider_and_the_timeline_keeps_who_it_was()
+    {
+        var order = Build.Order();
+        var rider = Build.Rider();
+        order.Assign(rider, 1, 600, Build.Policy, Now);
+        rider.MoveTo(Build.KhanMarket.Move(90, 20), null, Now.AddMinutes(3));
+        order.RiderMoved(Build.Policy, Now.AddMinutes(3));
+
+        order.Cancel(Now.AddMinutes(4));
+
+        Assert.Equal((OrderStatus.Cancelled, RiderStatus.Available), (order.Status, rider.Status));
+        Assert.False(order.IsActive);
+        Assert.Null(order.Rider);
+        Assert.Null(order.RiderId);
+        var cancelled = order.Events[^1];
+        Assert.Equal((OrderEventType.Cancelled, Now.AddMinutes(4)), (cancelled.Type, cancelled.At));
+        Assert.Equal("Aman Verma", cancelled.Data.RiderName);
+    }
+
+    [Fact]
+    public void An_order_still_looking_for_a_rider_can_be_cancelled_once()
+    {
+        var order = Build.Order();
+
+        order.Cancel(Now.AddMinutes(1));
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Null(order.Events[^1].Data.RiderId);
+        Assert.Equal("order_not_cancellable", Assert.Throws<DomainException>(() => order.Cancel(Now.AddMinutes(2))).Code);
+    }
+
+    [Fact]
+    public void A_picked_up_order_cant_be_cancelled()
+    {
+        var order = Build.Order();
+        var rider = Build.Rider();
+        order.Assign(rider, 1, 600, Build.Policy, Now);
+        order.ConfirmPickup(Build.Policy, Now.AddMinutes(12));
+
+        var error = Assert.Throws<DomainException>(() => order.Cancel(Now.AddMinutes(13)));
+
+        Assert.Equal("order_not_cancellable", error.Code);
+        Assert.Equal((OrderStatus.PickedUp, RiderStatus.Delivering), (order.Status, rider.Status));
+    }
+
+    [Fact]
+    public void A_delivered_order_is_rated_once_with_1_to_5_stars()
+    {
+        var order = Build.Order();
+        order.Assign(Build.Rider(), 1, 600, Build.Policy, Now);
+        order.ConfirmPickup(Build.Policy, Now.AddMinutes(12));
+        order.Deliver("4821", Now.AddMinutes(24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => order.Rate(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => order.Rate(6));
+
+        order.Rate(4);
+
+        Assert.Equal(4, order.Rating);
+        Assert.Equal("already_rated", Assert.Throws<DomainException>(() => order.Rate(5)).Code);
+        Assert.Equal(4, order.Rating);
+    }
+
+    [Fact]
+    public void Only_a_delivered_order_can_be_rated()
+    {
+        var order = Build.Order();
+
+        var error = Assert.Throws<DomainException>(() => order.Rate(5));
+
+        Assert.Equal("order_not_delivered", error.Code);
+        Assert.Null(order.Rating);
+    }
+
+    [Fact]
     public void Running_late_is_derived_from_the_eta_and_the_promise()
     {
         var order = Build.Order();

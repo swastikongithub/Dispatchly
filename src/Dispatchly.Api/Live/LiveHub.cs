@@ -3,6 +3,7 @@ using Dispatchly.Application;
 using Dispatchly.Application.Abstractions;
 using Dispatchly.Application.Live;
 using Dispatchly.Domain.Orders;
+using Dispatchly.Domain.Support;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Dispatchly.Api.Live;
@@ -93,12 +94,18 @@ internal sealed class SafeLiveEvents(LivePublisher publisher, ILogger<SafeLiveEv
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     public Task OrderChangedAsync(Order order, CancellationToken ct) =>
-        PublishAsync(order, token => publisher.OrderChangedAsync(order, token));
+        PublishAsync(order.Code, token => publisher.OrderChangedAsync(order, token));
 
     public Task RiderAssignedAsync(Order order, int? previousRiderId, CancellationToken ct) =>
-        PublishAsync(order, token => publisher.RiderAssignedAsync(order, previousRiderId, token));
+        PublishAsync(order.Code, token => publisher.RiderAssignedAsync(order, previousRiderId, token));
 
-    private async Task PublishAsync(Order order, Func<CancellationToken, Task> publish)
+    public Task OrderCancelledAsync(Order order, int? releasedRiderId, CancellationToken ct) =>
+        PublishAsync(order.Code, token => publisher.OrderCancelledAsync(order, releasedRiderId, token));
+
+    public Task SupportMessagesAsync(string code, IReadOnlyList<SupportMessage> added, CancellationToken ct) =>
+        PublishAsync(code, token => publisher.SupportMessagesAsync(code, added, token));
+
+    private async Task PublishAsync(string code, Func<CancellationToken, Task> publish)
     {
         using var timeout = new CancellationTokenSource(Timeout);
         try
@@ -107,7 +114,7 @@ internal sealed class SafeLiveEvents(LivePublisher publisher, ILogger<SafeLiveEv
         }
         catch (Exception e)
         {
-            logger.LogError(e, "Couldn't publish the change to order {Code}", order.Code);
+            logger.LogError(e, "Couldn't publish the change to order {Code}", code);
         }
     }
 }

@@ -1,6 +1,7 @@
 export { Avatar } from './avatar';
 export { BottomSheet, type SheetSnap } from './bottom-sheet';
 export { Button } from './button';
+export { Chat, type ChatLine } from './chat';
 export { Chip, type ChipTone } from './chip';
 export { Eta } from './eta';
 export { IconButton } from './icon-button';

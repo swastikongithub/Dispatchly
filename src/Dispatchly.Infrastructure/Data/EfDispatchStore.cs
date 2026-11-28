@@ -4,6 +4,7 @@ using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
+using Dispatchly.Domain.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -31,6 +32,8 @@ internal sealed class EfDispatchStore(DispatchlyDbContext db) : IDispatchStore
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
     public void Add(Order order) => db.Orders.Add(order);
+
+    public void Add(SupportMessage message) => db.SupportMessages.Add(message);
 
     public Task<int> NextOrderNumberAsync(CancellationToken ct) =>
         db.Database
