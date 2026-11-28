@@ -21,9 +21,10 @@ import {
   LucideStar,
 } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
-import { problemOf } from '../core/api/api-client';
+import { ApiClient, problemOf } from '../core/api/api-client';
 import { DemoSession } from '../core/auth/demo-session';
 import { LiveHub } from '../core/live/live-hub';
+import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
 import { tokens } from '../tokens';
 import { BottomSheet, Button, Eta, IconButton, Panel, SegmentedProgress } from '../ui';
@@ -126,6 +127,9 @@ export class TrackingPage {
   protected readonly panel = signal(matchMedia(PANEL_LAYOUT).matches);
   protected readonly sheetSnap = signal<'peek' | 'half' | 'full'>('full');
   protected readonly helpOpen = signal(false);
+  protected readonly helpView = signal<'help' | 'chat'>('help');
+  /** Support wrote while the chat wasn't open: Get help shows a dot until it is. */
+  protected readonly unread = signal(false);
   protected readonly detailsOpen = signal(false);
   /** The sheet's height while Details is open, so it keeps its size and the map its room. */
   protected readonly sheetLock = signal<number | null>(null);
@@ -142,7 +146,10 @@ export class TrackingPage {
   protected readonly stars = STARS;
 
   protected readonly displayCode = computed(() => this.code().toUpperCase());
+  private readonly api = inject(ApiClient);
+  protected readonly thread = computed(() => new SupportThread(this.api, this.displayCode()));
   protected readonly order = this.store.order;
+  private readonly chatOpen = computed(() => this.helpOpen() && this.helpView() === 'chat');
   protected readonly stage = computed(() => {
     const order = this.order();
     return order ? stageOf(order, this.store.remaining()) : null;
@@ -286,6 +293,8 @@ export class TrackingPage {
         }
         await this.store.load(code);
         if (this.store.phase() === 'not-found') void hub.stop();
+        // A chat that was read before may have missed messages while the connection was gone.
+        else if (untracked(this.thread).phase() !== 'loading') void untracked(this.thread).load();
       },
       onUnauthorized: () => this.session.expire(),
     });
@@ -294,6 +303,12 @@ export class TrackingPage {
     );
     hub.on('rider:position', (position: RiderPosition) => this.store.onPosition(position));
     hub.on('eta:changed', (eta: EtaChanged) => this.store.onEtaChanged(eta));
+    hub.on('support:message', (message: SupportMessage) => {
+      untracked(this.thread).add(message);
+      if (message.sender === 'Customer' || this.chatOpen()) return;
+      this.unread.set(true);
+      this.announced.set('New message from support');
+    });
     // Sign in first, so the order request carries the token.
     void this.session.signIn('Customer').then(
       () => hub.start(),
@@ -317,6 +332,10 @@ export class TrackingPage {
           void this.store.load(this.displayCode());
         }
       });
+    });
+
+    effect(() => {
+      if (this.chatOpen()) untracked(() => this.unread.set(false));
     });
 
     // Say the key changes once, politely.
@@ -364,9 +383,16 @@ export class TrackingPage {
       this.closeHelp(true);
       return;
     }
+    // A reply waiting: straight to the chat.
+    this.helpView.set(this.unread() ? 'chat' : 'help');
     this.helpOpen.set(true);
     afterNextRender(
-      () => this.helpPanel()?.nativeElement.querySelector<HTMLElement>('a, button')?.focus(),
+      () =>
+        this.helpPanel()
+          ?.nativeElement.querySelector<HTMLElement>(
+            this.helpView() === 'chat' ? 'input' : 'a, button',
+          )
+          ?.focus(),
       { injector: this.injector },
     );
   }

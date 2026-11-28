@@ -2,16 +2,22 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
+  model,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
-import { LucidePhone, LucideX } from '@lucide/angular';
+import { LucideChevronLeft, LucideMessageCircle, LucidePhone, LucideX } from '@lucide/angular';
 import { problemOf } from '../core/api/api-client';
-import { Avatar, Button, IconButton } from '../ui';
+import type { SupportThread } from '../core/support/support-thread';
+import { clockTime } from '../dispatch/queue';
+import { Avatar, Button, Chat, IconButton, type ChatLine } from '../ui';
 import { callLink, canCancel, firstName, type OrderDetails } from './tracking-flow';
 import { TrackingStore } from './tracking-store';
 
@@ -22,22 +28,52 @@ import { TrackingStore } from './tracking-store';
  */
 type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
 
+/** Who wrote each message, as the customer sees it. */
+const AUTHORS = { Customer: 'You', Dispatcher: 'Support', Automatic: 'Automatic reply' } as const;
+
 /**
- * Get help (PLAN.md §11.7): the rider's and the restaurant's numbers, each with Call, and Cancel
- * order until pickup. Not in the designs, so it's built from the panel, avatar and buttons only (§5.5). The tracking page
- * places it below its help button, and closes it on Esc or a tap outside.
+ * Get help (PLAN.md §11.7): the rider's and the restaurant's numbers, each with Call, a chat with
+ * support, and Cancel order until pickup. Not in the designs, so it's built from the panel, avatar,
+ * buttons and chat only (§5.5). The tracking page places it below its help button, and closes it
+ * on Esc or a tap outside. The chat opens in the same panel, which then runs to the bottom.
  */
 @Component({
   selector: 'app-tracking-help',
-  imports: [Avatar, Button, IconButton, LucidePhone, LucideX],
+  imports: [
+    Avatar,
+    Button,
+    Chat,
+    IconButton,
+    LucideChevronLeft,
+    LucideMessageCircle,
+    LucidePhone,
+    LucideX,
+  ],
   template: `
     <div class="head">
-      <h2 class="title" id="tracking-help-title">Get help</h2>
+      @if (view() === 'chat') {
+        <button type="button" uiIconButton="raised" aria-label="Back to help" (click)="showHelp()">
+          <svg lucideChevronLeft aria-hidden="true"></svg>
+        </button>
+      }
+      <h2 class="title" id="tracking-help-title">
+        {{ view() === 'chat' ? 'Chat with support' : 'Get help' }}
+      </h2>
       <button type="button" uiIconButton="raised" aria-label="Close help" (click)="closed.emit()">
         <svg lucideX aria-hidden="true"></svg>
       </button>
     </div>
-    @if (order(); as order) {
+    @if (view() === 'chat') {
+      <ui-chat
+        class="chat"
+        label="Messages with support"
+        empty="Write to us about this order. A dispatcher will reply here."
+        [lines]="lines()"
+        [state]="thread().phase()"
+        [send]="send"
+        (retry)="thread().load()"
+      />
+    } @else if (order(); as order) {
       <ul>
         @if (order.rider?.phone; as phone) {
           <li>
@@ -68,6 +104,22 @@ type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
           >
             <svg lucidePhone aria-hidden="true"></svg>
           </a>
+        </li>
+        <li>
+          <ui-avatar name="Dispatchly Support" size="sm" aria-hidden="true" />
+          <span class="who">
+            <span class="name">Dispatchly support</span>
+            <span class="sub">Chat with a dispatcher</span>
+          </span>
+          <button
+            type="button"
+            uiIconButton="outline"
+            aria-label="Chat with support"
+            data-chat
+            (click)="showChat()"
+          >
+            <svg lucideMessageCircle aria-hidden="true"></svg>
+          </button>
         </li>
         @if (canCancel(order) || cancelState() === 'refused') {
           <li class="cancel">
@@ -119,6 +171,7 @@ type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
     class: 'ui-panel',
     role: 'dialog',
     'aria-labelledby': 'tracking-help-title',
+    '[class.chatting]': "view() === 'chat'",
   },
   styles: `
     :host {
@@ -138,9 +191,13 @@ type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
       gap: var(--spacing-12);
     }
     .title {
+      flex: 1;
       margin: 0;
       font-size: var(--text-spec);
       font-weight: var(--font-weight-semibold);
+    }
+    .chat {
+      flex: 1;
     }
     .lead {
       margin: 0;
@@ -211,6 +268,10 @@ export class TrackingHelp {
   /** The order code from the link, for when there's no such order. */
   readonly code = input.required<string>();
   readonly notFound = input(false);
+  /** The order's support chat. */
+  readonly thread = input.required<SupportThread>();
+  /** The help list, or the chat with support in its place. */
+  readonly view = model<'help' | 'chat'>('help');
   readonly closed = output<void>();
 
   private readonly store = inject(TrackingStore);
@@ -221,6 +282,36 @@ export class TrackingHelp {
   protected readonly canCancel = canCancel;
   protected readonly cancelState = signal<CancelState>('idle');
   protected readonly riderFirst = computed(() => firstName(this.order()?.rider?.name ?? ''));
+  protected readonly lines = computed<ChatLine[]>(() =>
+    this.thread()
+      .messages()
+      .map((m) => ({
+        id: m.id,
+        mine: m.sender === 'Customer',
+        author: AUTHORS[m.sender],
+        time: clockTime(m.at),
+        body: m.body,
+      })),
+  );
+  protected readonly send = (body: string) => this.thread().send(body);
+  private readonly chat = viewChild(Chat);
+
+  constructor() {
+    // Opening the chat reads it again, so nothing sent while it was closed is missed.
+    effect(() => {
+      if (this.view() === 'chat') untracked(() => void this.thread().load());
+    });
+  }
+
+  protected showChat(): void {
+    this.view.set('chat');
+    afterNextRender(() => this.chat()?.focus(), { injector: this.injector });
+  }
+
+  protected showHelp(): void {
+    this.view.set('help');
+    this.focusAfterRender('[data-chat]');
+  }
 
   protected confirmCancel(): void {
     this.cancelState.set('confirming');

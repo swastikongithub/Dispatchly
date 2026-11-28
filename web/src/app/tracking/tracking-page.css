@@ -59,7 +59,21 @@
   animation: fade-in var(--duration-base) var(--ease-enter);
 }
 
-/* Get help (its own component): below the help button. */
+/* Support wrote while the chat was closed. */
+.help-button {
+  position: relative;
+}
+.unread {
+  position: absolute;
+  top: var(--spacing-8);
+  right: var(--spacing-8);
+  width: var(--spacing-dot-live);
+  height: var(--spacing-dot-live);
+  border-radius: var(--radius-circle);
+  background: var(--ui-accent);
+}
+
+/* Get help (its own component): below the help button. With the chat open it runs to the bottom. */
 .help {
   position: absolute;
   top: calc(var(--top-bar-bottom, 0px) + var(--spacing-8));
@@ -69,6 +83,9 @@
     var(--spacing-tracking-desktop-sheet-width),
     100% - var(--spacing-phone-overlay-inset) * 2
   );
+}
+.help.chatting {
+  bottom: var(--spacing-phone-overlay-inset);
 }
 
 /* Phones: the sheet stops below the top bar, and keeps its height while Details is open. */

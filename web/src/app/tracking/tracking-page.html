@@ -13,12 +13,16 @@
     #helpButton
     type="button"
     uiIconButton="floating"
-    aria-label="Get help"
+    class="help-button"
     aria-haspopup="dialog"
+    [attr.aria-label]="unread() ? 'Get help, new message from support' : 'Get help'"
     [attr.aria-expanded]="helpOpen()"
     (click)="toggleHelp()"
   >
     <svg lucideCircleQuestionMark aria-hidden="true"></svg>
+    @if (unread()) {
+      <span class="unread" aria-hidden="true"></span>
+    }
   </button>
 </div>
 
@@ -41,6 +45,8 @@
     [order]="order()"
     [code]="displayCode()"
     [notFound]="store.phase() === 'not-found'"
+    [thread]="thread()"
+    [(view)]="helpView"
     (closed)="closeHelp(true)"
   />
 }
