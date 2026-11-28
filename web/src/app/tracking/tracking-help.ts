@@ -1,16 +1,35 @@
-import { Component, computed, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { LucidePhone, LucideX } from '@lucide/angular';
-import { Avatar, IconButton } from '../ui';
-import { callLink, firstName, type OrderDetails } from './tracking-flow';
+import { problemOf } from '../core/api/api-client';
+import { Avatar, Button, IconButton } from '../ui';
+import { callLink, canCancel, firstName, type OrderDetails } from './tracking-flow';
+import { TrackingStore } from './tracking-store';
 
 /**
- * Get help (PLAN.md §11.7): the rider's and the restaurant's numbers, each with Call. Not in the
- * designs, so it's built from the panel, avatar and icon buttons only (§5.5). The tracking page
+ * - `idle`: the Cancel order button.
+ * - `confirming`, `cancelling`, `failed`: "Cancel this order?" with Keep order and Cancel order.
+ * - `refused`: the rider picked it up first.
+ */
+type CancelState = 'idle' | 'confirming' | 'cancelling' | 'failed' | 'refused';
+
+/**
+ * Get help (PLAN.md §11.7): the rider's and the restaurant's numbers, each with Call, and Cancel
+ * order until pickup. Not in the designs, so it's built from the panel, avatar and buttons only (§5.5). The tracking page
  * places it below its help button, and closes it on Esc or a tap outside.
  */
 @Component({
   selector: 'app-tracking-help',
-  imports: [Avatar, IconButton, LucidePhone, LucideX],
+  imports: [Avatar, Button, IconButton, LucidePhone, LucideX],
   template: `
     <div class="head">
       <h2 class="title" id="tracking-help-title">Get help</h2>
@@ -50,6 +69,41 @@ import { callLink, firstName, type OrderDetails } from './tracking-flow';
             <svg lucidePhone aria-hidden="true"></svg>
           </a>
         </li>
+        @if (canCancel(order) || cancelState() === 'refused') {
+          <li class="cancel">
+            @switch (cancelState()) {
+              @case ('idle') {
+                <button type="button" uiButton="secondary" data-cancel (click)="confirmCancel()">
+                  Cancel order
+                </button>
+              }
+              @case ('refused') {
+                <p class="sub" role="alert" tabindex="-1" data-refused>
+                  It’s already been picked up, so it can’t be cancelled now.
+                </p>
+              }
+              @default {
+                <span class="name" id="tracking-cancel-title">Cancel this order?</span>
+                @if (cancelState() === 'failed') {
+                  <p class="sub" role="alert">Couldn’t cancel. Try again.</p>
+                }
+                <div class="actions" role="group" aria-labelledby="tracking-cancel-title">
+                  <button type="button" uiButton="secondary" data-keep (click)="keepOrder()">
+                    Keep order
+                  </button>
+                  <button
+                    type="button"
+                    uiButton="primary"
+                    [loading]="cancelState() === 'cancelling'"
+                    (click)="cancel()"
+                  >
+                    Cancel order
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
       </ul>
     } @else {
       <p class="lead">
@@ -120,9 +174,23 @@ import { callLink, firstName, type OrderDetails } from './tracking-flow';
       font-weight: var(--font-weight-semibold);
     }
     .sub {
+      margin: 0;
       font-size: var(--text-meta);
       color: var(--ui-text-secondary);
       font-variant-numeric: tabular-nums;
+    }
+    .cancel {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--spacing-8);
+      padding-top: var(--spacing-12);
+    }
+    .actions {
+      display: flex;
+      gap: var(--spacing-8);
+    }
+    .actions > * {
+      flex: 1;
     }
     @keyframes drop-in {
       from {
@@ -145,6 +213,45 @@ export class TrackingHelp {
   readonly notFound = input(false);
   readonly closed = output<void>();
 
+  private readonly store = inject(TrackingStore);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+
   protected readonly callLink = callLink;
+  protected readonly canCancel = canCancel;
+  protected readonly cancelState = signal<CancelState>('idle');
   protected readonly riderFirst = computed(() => firstName(this.order()?.rider?.name ?? ''));
+
+  protected confirmCancel(): void {
+    this.cancelState.set('confirming');
+    this.focusAfterRender('[data-keep]');
+  }
+
+  protected keepOrder(): void {
+    this.cancelState.set('idle');
+    this.focusAfterRender('[data-cancel]');
+  }
+
+  /** Once it's cancelled, help closes: the sheet says so, and there's no one left to call. */
+  protected async cancel(): Promise<void> {
+    if (this.cancelState() === 'cancelling') return;
+    this.cancelState.set('cancelling');
+    try {
+      await this.store.cancel();
+      this.closed.emit();
+    } catch (error) {
+      if (problemOf(error)?.code === 'order_not_cancellable') {
+        this.cancelState.set('refused');
+        this.focusAfterRender('[data-refused]');
+      } else {
+        this.cancelState.set('failed');
+      }
+    }
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
 }

@@ -21,6 +21,7 @@ import {
   LucideStar,
 } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
+import { problemOf } from '../core/api/api-client';
 import { DemoSession } from '../core/auth/demo-session';
 import { LiveHub } from '../core/live/live-hub';
 import { clockTime, etaMinutes } from '../dispatch/queue';
@@ -128,7 +129,12 @@ export class TrackingPage {
   protected readonly detailsOpen = signal(false);
   /** The sheet's height while Details is open, so it keeps its size and the map its room. */
   protected readonly sheetLock = signal<number | null>(null);
-  protected readonly rating = signal<number | null>(null);
+  /** The stars being saved, lit straight away until the server answers. */
+  private readonly saving = signal<number | null>(null);
+  protected readonly ratingFailed = signal(false);
+  /** Saved on the server, once: after that the stars stay as they are. */
+  protected readonly rated = computed(() => this.order()?.rating != null);
+  protected readonly rating = computed(() => this.order()?.rating ?? this.saving());
   /** The last key change, for screen readers (PLAN.md §5.3). */
   protected readonly announced = signal('');
 
@@ -330,12 +336,6 @@ export class TrackingPage {
         if (text) this.announced.set(text);
       });
     });
-
-    // A rating given earlier in this tab stays.
-    effect(() => {
-      const saved = sessionStorage.getItem(this.ratingKey());
-      untracked(() => this.rating.set(saved ? Number(saved) : null));
-    });
   }
 
   /** Back to where the customer came from, or to a new order when they opened the link. */
@@ -389,10 +389,18 @@ export class TrackingPage {
     this.closeHelp(false);
   }
 
-  protected rate(stars: number): void {
-    this.rating.set(stars);
-    sessionStorage.setItem(this.ratingKey(), String(stars));
+  protected async rate(stars: number): Promise<void> {
+    if (this.rated() || this.saving() !== null) return;
+    this.saving.set(stars);
+    this.ratingFailed.set(false);
+    try {
+      await this.store.rate(stars);
+    } catch (error) {
+      // Rated already, in another tab: show what was saved.
+      if (problemOf(error)?.code === 'already_rated') void this.store.load(this.displayCode());
+      else this.ratingFailed.set(true);
+    } finally {
+      this.saving.set(null);
+    }
   }
-
-  private readonly ratingKey = computed(() => `dispatchly.rating.${this.displayCode()}`);
 }
