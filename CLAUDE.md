@@ -33,9 +33,8 @@ Purple/blue gradients, gradient text, glassmorphism everywhere, neon glows, emoj
 - The assignment path must stay concurrency-safe (`FOR UPDATE SKIP LOCKED`). Keep the 50-concurrent-orders test passing.
 - The REST API stays under `/api/v1` and the SignalR contract in `docs/realtime.md`: the mobile app (PLAN.md Part B) depends on both.
 
-## Git: commit and push every file as soon as it's written
-- **Each file you finish gets its own commit, pushed straight away**, in the order the files are finished. Never batch several files into one commit, and never wait to be reminded.
-- Logic is test-first: commit and push the spec, then the implementation.
+## Git
+- Make small Conventional Commits, one logical change each (for example a feature with its tests, a migration, or a docs update), and push after each one. Don't leave finished work sitting uncommitted.
 - After every push, `git rev-list --count @{u}..HEAD` must print 0.
 - Each phase has its own branch and ends with a PR into main. Then stop and wait for approval.
 - No Claude co-author or attribution lines in commits or PRs.
