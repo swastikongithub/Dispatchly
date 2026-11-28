@@ -159,6 +159,10 @@
   fill: var(--ui-accent);
   stroke: var(--ui-accent);
 }
+/* Rated: the stars stay as they are, and no longer react to the pointer. */
+.stars [aria-disabled='true'] {
+  pointer-events: none;
+}
 
 /* Not found, as the order page's headings. */
 .head {

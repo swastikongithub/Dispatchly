@@ -371,10 +371,14 @@ export class TrackingPage {
     );
   }
 
-  /** Esc, the close button or a tap outside; focus goes back to Get help when it was inside. */
+  /**
+   * Esc, the close button, a cancel or a tap outside. Focus goes back to Get help when it was
+   * inside, or went with a button the panel no longer shows.
+   */
   protected closeHelp(restoreFocus: boolean): void {
     if (!this.helpOpen()) return;
-    const inside = this.helpPanel()?.nativeElement.contains(document.activeElement);
+    const active = document.activeElement;
+    const inside = active === document.body || this.helpPanel()?.nativeElement.contains(active);
     this.helpOpen.set(false);
     if (restoreFocus && inside) this.helpButton().nativeElement.focus();
   }
