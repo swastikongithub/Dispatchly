@@ -66,6 +66,7 @@ function order(overrides: Partial<OrderDetails> = {}): OrderDetails {
     assignedAt: iso(-60_000),
     pickedUpAt: null,
     deliveredAt: null,
+    rating: null,
     timeline: [event('Placed', null), event('Assigned')],
     ...overrides,
   };
@@ -86,15 +87,21 @@ function position(at: number, overrides: Partial<RiderPosition> = {}): RiderPosi
 
 describe('TrackingStore', () => {
   let response: Subject<OrderDetails>;
+  let posted: Subject<OrderDetails>;
+  let post: ReturnType<typeof vi.fn>;
 
   function setup() {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval'] });
     vi.setSystemTime(t0);
+    post = vi.fn(() => (posted = new Subject<OrderDetails>()));
     TestBed.configureTestingModule({
       // A fresh response for each request, completed by the test.
       providers: [
         TrackingStore,
-        { provide: ApiClient, useValue: { get: () => (response = new Subject<OrderDetails>()) } },
+        {
+          provide: ApiClient,
+          useValue: { get: () => (response = new Subject<OrderDetails>()), post },
+        },
       ],
     });
     return TestBed.inject(TrackingStore);
@@ -241,6 +248,61 @@ describe('TrackingStore', () => {
     store.onPosition(position(3000, { riderId: 18, remainingMeters: 7200 }));
     expect(store.remaining()).toBe(7200);
     expect(store.motion.has(18)).toBe(true);
+  });
+
+  it('cancels the order and shows it cancelled, with no rider', async () => {
+    const store = setup();
+    await loaded(store);
+
+    const cancelling = store.cancel();
+    expect(post).toHaveBeenCalledWith('/api/v1/orders/{code}/cancel', {
+      path: { code: 'DL-4817' },
+    });
+    posted.next(
+      order({
+        status: 'Cancelled',
+        rider: null,
+        remainingMeters: null,
+        timeline: [...order().timeline, event('Cancelled')],
+      }),
+    );
+    posted.complete();
+    await cancelling;
+
+    expect(store.order()?.status).toBe('Cancelled');
+    expect(store.order()?.rider).toBeNull();
+    expect(store.remaining()).toBeNull();
+  });
+
+  it('keeps the order as it was when cancelling fails, and says why to the caller', async () => {
+    const store = setup();
+    await loaded(store);
+
+    const cancelling = store.cancel();
+    const refused = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'order_not_cancellable', title: 'Conflict' },
+    });
+    posted.error(refused);
+
+    await expect(cancelling).rejects.toBe(refused);
+    expect(store.order()?.status).toBe('Assigned');
+  });
+
+  it('saves the rating on the server and shows what was saved', async () => {
+    const store = setup();
+    await loaded(store, order({ status: 'Delivered', deliveredAt: iso(0) }));
+
+    const rating = store.rate(4);
+    expect(post).toHaveBeenCalledWith('/api/v1/orders/{code}/rating', {
+      path: { code: 'DL-4817' },
+      body: { stars: 4 },
+    });
+    posted.next(order({ status: 'Delivered', deliveredAt: iso(0), rating: 4 }));
+    posted.complete();
+    await rating;
+
+    expect(store.order()?.rating).toBe(4);
   });
 
   it('ignores messages for other orders', async () => {

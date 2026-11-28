@@ -59,6 +59,11 @@ export function stageOf(order: OrderDetails, remaining: number | null): Stage {
   }
 }
 
+/** The customer can cancel until the rider picks the order up; the server has the last word. */
+export function canCancel(order: OrderDetails): boolean {
+  return order.status === 'Searching' || order.status === 'Assigned';
+}
+
 /** The status sentence (PLAN.md §5.3), written for a person. */
 export function sentenceOf(
   order: OrderDetails,

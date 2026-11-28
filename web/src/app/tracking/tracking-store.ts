@@ -82,6 +82,26 @@ export class TrackingStore {
     }
   }
 
+  /** Cancels the order before pickup. On failure the order stays as it was and the error is thrown. */
+  async cancel(): Promise<void> {
+    const code = this.order()?.code;
+    if (!code) return;
+    this.show(
+      await firstValueFrom(this.api.post('/api/v1/orders/{code}/cancel', { path: { code } })),
+    );
+  }
+
+  /** Saves the customer's stars on the server, once; throws if it couldn't. */
+  async rate(stars: number): Promise<void> {
+    const code = this.order()?.code;
+    if (!code) return;
+    this.show(
+      await firstValueFrom(
+        this.api.post('/api/v1/orders/{code}/rating', { path: { code }, body: { stars } }),
+      ),
+    );
+  }
+
   onOrderChanged(order: OrderDetails, _at: string): void {
     if (this.buffer) {
       this.buffer.push(() => this.onOrderChanged(order, _at));

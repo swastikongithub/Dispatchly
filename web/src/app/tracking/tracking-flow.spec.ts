@@ -2,6 +2,7 @@ import {
   AROUND_THE_CORNER_METERS,
   announcement,
   callLink,
+  canCancel,
   distanceAway,
   firstName,
   lineLabel,
@@ -74,6 +75,7 @@ const hero: OrderDetails = {
   // 7:51 PM in Delhi.
   pickedUpAt: '2026-11-27T14:21:00Z',
   deliveredAt: null,
+  rating: null,
   timeline: [
     {
       type: 'Placed',
@@ -175,6 +177,18 @@ describe('the stage of an order', () => {
     expect(stageOf(hero, AROUND_THE_CORNER_METERS + 1)).toBe('on-the-way');
     // Picked up but still at the restaurant is never around the corner, however close it is.
     expect(stageOf({ ...pickedUp, distanceMeters: 300 }, 300)).toBe('picked-up');
+  });
+});
+
+describe('cancelling', () => {
+  it('is open until the rider picks the order up', () => {
+    expect([searching, heading, atRestaurant].map(canCancel)).toEqual([true, true, true]);
+    expect([pickedUp, hero, delivered, cancelled].map(canCancel)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
