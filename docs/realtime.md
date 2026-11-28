@@ -69,10 +69,11 @@ All messages go from the server to the client.
 | `eta:changed`     | `order:{code}`       | `EtaChanged`               | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
 | `task:assigned`   | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider gets a new order, by assignment or reassignment.                                                                            |
 | `task:changed`    | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
-| `support:message` | `order:{code}`       | `SupportMessageView`, `at` | For each message added to the order's support chat, including the customer's own and the automatic reply.                                  |
-| `support:changed` | `dispatch`           | `SupportChat`, `at`        | For each message added to any support chat. `lastMessage` is that message.                                                                 |
+| `support:message` | `order:{code}`       | `SupportMessageView`, `at` | For each message added to the customer's support chat for the order, including the customer's own and the automatic reply.                 |
+| `support:message` | `rider:{id}`         | `SupportMessageView`, `at` | For each message added to the rider's chat with dispatch for their order, including the rider's own and the automatic reply.               |
+| `support:changed` | `dispatch`           | `SupportChat`, `at`        | For each message added to any chat, a customer's or a rider's. `lastMessage` is that message, and `party` says whose chat it is.           |
 
-`OrderSummary`, `OrderDetails`, `RiderTaskView`, `LiveStats`, `SupportMessageView` and `SupportChat` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`, `GET /orders/{code}/support`, `GET /support`). The OpenAPI document has their schemas.
+`OrderSummary`, `OrderDetails`, `RiderTaskView`, `LiveStats`, `SupportMessageView` and `SupportChat` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`, `GET /orders/{code}/support` or `GET /orders/{code}/support/rider`, `GET /support`). The OpenAPI document has their schemas.
 
 The `public` group never gets names, phone numbers, order codes or order details: it gets positions, statuses and the city's aggregate numbers.
 
@@ -164,7 +165,9 @@ A client starts from a snapshot and then applies messages on top of it. Snapshot
 - The other screens start from their own REST call:
   - the customer's tracking page: `GET /orders/{code}`
   - the rider app: `GET /rider/task`
-  - a support chat: `GET /orders/{code}/support` (the customer, or a dispatcher), and the dispatchers' inbox: `GET /support`
+  - a customer's support chat: `GET /orders/{code}/support` (the customer, or a dispatcher)
+  - a rider's chat with dispatch about their order: `GET /orders/{code}/support/rider` (the order's rider, or a dispatcher)
+  - the dispatchers' inbox: `GET /support`, with one row per order and party
 
 ## Recovery: snapshot first, then newer messages
 
@@ -182,7 +185,7 @@ Messages can arrive out of order across entities, so keep the latest `at` you ap
 - per rider for the task messages
 - once for `riders:batch` and once for `stats:changed`
 
-Support messages are only ever added, never changed, so a chat needs no `at` check: merge what you have with what arrives by `id`, and order by `id`. Keep the inbox's newest row per order code.
+Support messages are only ever added, never changed, so a chat needs no `at` check: merge what you have with what arrives by `id`, and order by `id`. Keep the inbox's newest row per order code and `party`.
 
 While reconnecting, keep the last state on screen with the reconnecting state from the designs. Don't clear it. `withAutomaticReconnect` handles the backoff. If it gives up, keep retrying more slowly with a fresh token.
 
@@ -197,6 +200,6 @@ While reconnecting, keep the last state on screen with the reconnecting state fr
   - Changes are published after the database commit, built from a fresh read.
   - A failure to publish is logged and never fails the REST call that caused it. Reconnecting and re-reading the snapshot recovers from anything missed.
 - **The rider app's own position:**
-  - The `rider:{id}` group gets task messages only. The rider app shows its own GPS position.
+  - The `rider:{id}` group gets task messages and the rider's own support chat, never positions. The rider app shows its own GPS position.
   - The rider app reports that position with `POST /rider/location`. `task:changed` brings the server's view (for example, "At restaurant" when the rider arrives).
 - **Several API instances:** with more than one API instance, add a SignalR backplane (Redis, PLAN.md §3) so a message reaches clients connected to any instance. The city simulator must run on one instance only.

@@ -49,7 +49,10 @@ public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetN
         }
     }
 
-    /// <summary>Each message to the order's customer, and the chat's new inbox row to dispatchers.</summary>
+    /// <summary>
+    /// Each message to the chat's other side, the order's customer or its rider, and the chat's
+    /// new inbox row to dispatchers.
+    /// </summary>
     public async Task SupportMessagesAsync(string code, IReadOnlyList<SupportMessage> added, CancellationToken ct)
     {
         var at = clock.GetUtcNow();
@@ -59,7 +62,13 @@ public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetN
         }
         foreach (var message in added)
         {
-            await hub.SendAsync(LiveGroups.Order(code), LiveMessages.SupportMessage, [message.ToView(code), at], ct);
+            var group = message.Party == SupportParty.Customer
+                ? LiveGroups.Order(code)
+                : order.RiderId is { } riderId ? LiveGroups.Rider(riderId) : null;
+            if (group is not null)
+            {
+                await hub.SendAsync(group, LiveMessages.SupportMessage, [message.ToView(code), at], ct);
+            }
             await hub.SendAsync(LiveGroups.Dispatch, LiveMessages.SupportChanged, [order.ToSupportChat(message), at], ct);
         }
     }

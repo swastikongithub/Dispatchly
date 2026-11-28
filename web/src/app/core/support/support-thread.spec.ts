@@ -6,6 +6,7 @@ import { SupportThread, type SupportMessage } from './support-thread';
 const message = (id: number, sender: SupportMessage['sender'] = 'Customer'): SupportMessage => ({
   id,
   code: 'DL-4817',
+  party: 'Customer',
   sender,
   body: `Message ${id}`,
   at: '2026-11-28T14:30:00Z',

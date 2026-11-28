@@ -7,6 +7,7 @@ import { SupportInbox } from './support-inbox';
 const message = (id: number, code: string, sender: SupportMessage['sender']): SupportMessage => ({
   id,
   code,
+  party: 'Customer',
   sender,
   body: `Message ${id}`,
   at: '2026-11-28T14:30:00Z',
@@ -14,8 +15,10 @@ const message = (id: number, code: string, sender: SupportMessage['sender']): Su
 
 const chat = (code: string, id: number, sender: SupportMessage['sender']): SupportChat => ({
   code,
+  party: 'Customer',
   status: 'Assigned',
   customerName: 'Priya Nair',
+  riderName: null,
   restaurantName: 'Saffron & Smoke',
   awaitingReply: sender !== 'Dispatcher',
   lastMessage: message(id, code, sender),

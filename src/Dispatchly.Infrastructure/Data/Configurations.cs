@@ -119,6 +119,6 @@ internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Sup
     {
         builder.Property(m => m.Body).HasMaxLength(SupportMessage.MaxLength);
         builder.HasOne<Order>().WithMany().HasForeignKey(m => m.OrderId);
-        builder.HasIndex(m => m.OrderId);
+        builder.HasIndex(m => new { m.OrderId, m.Party });
     }
 }
