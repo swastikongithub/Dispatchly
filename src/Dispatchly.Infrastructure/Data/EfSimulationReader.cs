@@ -10,7 +10,11 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationRe
     public async Task<SimulationCity> CityAsync(CancellationToken ct)
     {
         var restaurants = await db.Restaurants.AsNoTracking().OrderBy(r => r.Id).ToListAsync(ct);
-        var customers = await db.Customers.OrderBy(c => c.Id).Select(c => c.Id).ToListAsync(ct);
+        var customers = await db.Customers
+            .Where(c => !db.Users.Any(u => u.CustomerId == c.Id))
+            .OrderBy(c => c.Id)
+            .Select(c => c.Id)
+            .ToListAsync(ct);
         return new SimulationCity(
             [.. restaurants.Select(r => new SimulatedRestaurant(r.Id, r.Area, r.Location, [.. r.Menu.Select(m => m.Id)]))],
             customers);
@@ -24,6 +28,7 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationRe
             .Where(o => o.RiderId != null && o.Status != OrderStatus.Delivered && o.Status != OrderStatus.Cancelled)
             .Include(o => o.Restaurant)
             .ToDictionaryAsync(o => o.RiderId!.Value, ct);
+        var people = (await db.Users.Where(u => u.RiderId != null).Select(u => u.RiderId!.Value).ToListAsync(ct)).ToHashSet();
         return
         [
             .. riders.Select(r => new SimulatedRider(
@@ -33,7 +38,8 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationRe
                 r.Bearing,
                 tasks.TryGetValue(r.Id, out var o)
                     ? new SimulatedTask(o.Code, o.Status, o.Restaurant.Location, o.DropLocation, o.Route, o.ReadyAt, o.DeliveryCode)
-                    : null)),
+                    : null,
+                people.Contains(r.Id))),
         ];
     }
 }

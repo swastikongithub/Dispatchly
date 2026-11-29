@@ -122,10 +122,11 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     private SimAction? Step(SimulatedRider rider, SimulationCity city, DateTimeOffset now, double seconds)
     {
         var plan = PlanFor(rider, now);
-        var isDemo = rider.Id == demoRiderId;
+        // The demo rider is the visitor's, and a rider with an account is a person: the simulator
+        // moves them (the web app sends no GPS) but only they go on and off shift.
+        var isDemo = rider.Id == demoRiderId || rider.HasAccount;
         if (rider.Status == RiderStatus.Offline)
         {
-            // The demo rider is the visitor's: only they take her on and off shift.
             return !isDemo && Chance(seconds / MeanOffShift.TotalSeconds) ? new SetOnline(rider.Id, true) : null;
         }
         if (rider.Task is not { } task)

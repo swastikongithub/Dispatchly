@@ -2,6 +2,7 @@ using System.Net;
 using Dispatchly.Api.Auth;
 using Dispatchly.Api.Controllers;
 using Dispatchly.Application;
+using Dispatchly.Application.Abstractions;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Infrastructure.Identity;
@@ -176,6 +177,34 @@ public sealed class AccountTests(PostgisServer postgis)
             vehicle = "TVS Jupiter",
             plate = "DL 8S AB 1235",
         })).AssertProblemAsync(HttpStatusCode.Conflict, "email_taken");
+    }
+
+    [Fact]
+    public async Task The_simulator_leaves_people_with_accounts_to_themselves()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.DemoCity, SeededDispatcher);
+        var customer = await (await app.Client().PostJsonAsync("/api/v1/auth/register", new { name = "Rahul Mehta", email = "rahul@example.com", password = "a long password" }))
+            .ReadAsync<Session>(HttpStatusCode.Created);
+        var dispatcher = await (await app.Client().PostJsonAsync("/api/v1/auth/login", new { email = DispatcherEmail, password = DispatcherPassword }))
+            .ReadAsync<Session>();
+        var rider = await (await app.Client(dispatcher.Token).PostJsonAsync("/api/v1/riders", new
+        {
+            name = "Imran Qureshi",
+            email = "imran@example.com",
+            password = "first day password",
+            phone = "98100 54321",
+            vehicle = "TVS Jupiter",
+            plate = "DL 8S AB 1234",
+        })).ReadAsync<AddedRider>(HttpStatusCode.Created);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<ISimulationReader>();
+        var city = await reader.CityAsync(Ct);
+        var riders = await reader.RidersAsync(Ct);
+
+        Assert.DoesNotContain(customer.CustomerId!.Value, city.CustomerIds);
+        Assert.Contains(await app.DemoCustomerIdAsync(), city.CustomerIds);
+        Assert.Equal([rider.RiderId], riders.Where(r => r.HasAccount).Select(r => r.Id));
     }
 
     [Fact]
