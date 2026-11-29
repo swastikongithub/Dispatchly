@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient, type Api } from '../api/api-client';
 
 export type Role = Api['Role'];
-export type Session = Api['DemoSession'];
+export type Session = Api['Session'];
 
 const KEY = 'dispatchly.session';
 /** Sign in again when a token has less than this left, so a call never goes out on an expiring one. */

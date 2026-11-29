@@ -1,16 +1,22 @@
 using System.Text;
+using Dispatchly.Application;
 using Dispatchly.Domain.Customers;
 using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Domain.Support;
+using Dispatchly.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Dispatchly.Infrastructure.Data;
 
-public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> options) : DbContext(options)
+/// <summary>The city, and the accounts that sign into it (Identity's users, logins, claims and tokens).</summary>
+public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> options)
+    : IdentityUserContext<AppUser, int>(options)
 {
     public const string OrderNumberSequence = "order_number_seq";
 
@@ -30,6 +36,7 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
         configurationBuilder.Properties<OrderEventType>().HaveConversion<string>().HaveMaxLength(24);
         configurationBuilder.Properties<SupportSender>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<SupportParty>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<Role>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<GeoPoint>()
             .HaveConversion<GeoPointConverter>()
             .HaveColumnType(Geography.Point);
@@ -37,6 +44,11 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Identity's tables first, then ours; ours rename them.
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<IdentityUserLogin<int>>().ToTable("user_logins");
+        modelBuilder.Entity<IdentityUserClaim<int>>().ToTable("user_claims");
+        modelBuilder.Entity<IdentityUserToken<int>>().ToTable("user_tokens");
         modelBuilder.HasPostgresExtension("postgis");
         // Order codes continue from the canon orders in the seed (DL-4810 … DL-4823, PLAN.md §12).
         modelBuilder.HasSequence<int>(OrderNumberSequence).StartsAt(4824);

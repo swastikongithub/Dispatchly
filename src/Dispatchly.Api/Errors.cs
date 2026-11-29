@@ -21,6 +21,8 @@ internal sealed class ErrorHandler(IProblemDetailsService problems, ILogger<Erro
             NotFoundException => (StatusCodes.Status404NotFound, "not_found", "Not found"),
             InvalidRequestException e => (StatusCodes.Status400BadRequest, e.Code, "Invalid request"),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, "Conflict"),
+            SignInException { Code: "too_many_attempts" } e => (StatusCodes.Status429TooManyRequests, e.Code, "Too many attempts"),
+            SignInException e => (StatusCodes.Status401Unauthorized, e.Code, "Not signed in"),
             DomainException { Code: "wrong_delivery_code" } e => (StatusCodes.Status422UnprocessableEntity, e.Code, "Wrong delivery code"),
             DomainException e when BadRequestCodes.Contains(e.Code) => (StatusCodes.Status400BadRequest, e.Code, "Invalid request"),
             DomainException e => (StatusCodes.Status409Conflict, e.Code, "Conflict"),

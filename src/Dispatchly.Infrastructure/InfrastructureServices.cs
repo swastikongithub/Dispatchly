@@ -1,5 +1,6 @@
 using Dispatchly.Application.Abstractions;
 using Dispatchly.Infrastructure.Data;
+using Dispatchly.Infrastructure.Identity;
 using Dispatchly.Infrastructure.Seeding;
 using Dispatchly.Infrastructure.Streets;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,24 @@ public static class InfrastructureServices
         services.AddScoped<IDemoAccounts, EfDemoAccounts>();
         services.AddScoped<ISimulationReader, EfSimulationReader>();
         services.AddScoped<DemoSeeder>();
+        services
+            .AddIdentityCore<AppUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                // The user name is the email, and emails can have more than the default characters.
+                options.User.AllowedUserNameCharacters = "";
+                // Length is what makes a password strong; the form asks for that alone.
+                options.Password.RequiredLength = AccountStore.MinPasswordLength;
+                options.Password.RequiredUniqueChars = 1;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            })
+            .AddEntityFrameworkStores<DispatchlyDbContext>();
+        services.AddScoped<AccountStore>();
         // Read once, on first use; the index is read-only after that.
         services.AddSingleton<IStreetNames>(_ => StreetData.Load());
         return services;

@@ -21,6 +21,9 @@ public static class Http
     public static Task<HttpResponseMessage> PutJsonAsync(this HttpClient client, string url, object body) =>
         client.PutAsJsonAsync(url, body, Json, Ct);
 
+    public static Task<HttpResponseMessage> PatchJsonAsync(this HttpClient client, string url, object body) =>
+        client.PatchAsJsonAsync(url, body, Json, Ct);
+
     public static async Task<T> GetJsonAsync<T>(this HttpClient client, string url) =>
         await (await client.GetAsync(url, Ct)).ReadAsync<T>();
 
