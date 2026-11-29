@@ -14,9 +14,11 @@ import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { HeroMap } from './hero-map';
+import { HowItWorks } from './how-it-works';
 import { LandingLayout } from './landing-layout';
 import { averageDelivery, countOf, zeroed } from './landing-flow';
 import { LINKS } from './landing-links';
+import { LandingMotion } from './landing-motion';
 import { LandingSpecs } from './landing-specs';
 import { LandingStore } from './landing-store';
 
@@ -27,8 +29,17 @@ import { LandingStore } from './landing-store';
  */
 @Component({
   selector: 'app-landing-page',
-  imports: [Button, HeroMap, LandingSpecs, LucideArrowRight, RouterLink, Stat, Wordmark],
-  providers: [LandingStore, TrackingStore, LandingLayout],
+  imports: [
+    Button,
+    HeroMap,
+    HowItWorks,
+    LandingSpecs,
+    LucideArrowRight,
+    RouterLink,
+    Stat,
+    Wordmark,
+  ],
+  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion],
   templateUrl: './landing-page.html',
   styleUrl: './landing-page.css',
   host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
@@ -61,9 +72,12 @@ export class LandingPage {
   });
 
   constructor() {
+    const motion = inject(LandingMotion);
+    const host: HTMLElement = inject(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.store.start();
+      void motion.reveal(host);
       if (this.counted()) return;
       const seen = new IntersectionObserver(
         ([entry]) => {
