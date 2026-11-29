@@ -165,7 +165,13 @@ dispatchly/
 ## 3.4 API (`/api/v1`, JSON, JWT)
 | Method + path | Who | Purpose |
 |---|---|---|
-| `POST /auth/demo` `{role}` | anyone | One-click demo sign-in, returns a JWT |
+| `POST /auth/demo` `{role}` | anyone | One-click demo sign-in, returns a session with `demo: true` |
+| `POST /auth/register` `{name, email, password, phone?}` | anyone | Sign up. Customers only: riders are added by a dispatcher, dispatchers are seeded |
+| `POST /auth/login` `{email, password}` | anyone | Sign in as a customer, rider or dispatcher. Five wrong passwords lock the account for 5 min |
+| `GET /auth/google` | anyone | The Google client ID for the sign-in popup, or null when Google isn't set up |
+| `POST /auth/google` `{code}` | anyone | Sign in with Google: into the account with that Google account or email, else a new customer |
+| `GET /me`, `PATCH /me` `{phone}` | signed in / customer account | Who is signed in; a customer adds the phone number they need before ordering |
+| `POST /riders` | dispatcher account | Add a rider and the account they sign in with |
 | `GET /live/snapshot` | dispatcher | All riders, active orders and stats for the first paint |
 | `GET /live/public` | anyone | Read-only rider positions + headline stats for the landing hero (no personal data) |
 | `GET /orders?status=&late=` | dispatcher | Order queue |
@@ -440,7 +446,7 @@ Each phase ends with its **"done when"** check. UI phases also pass the fidelity
 | W5 | **Customer flow** | Order placement (§5.5, approved first) + tracking (§5.3) | Matches `tracking.png`, the full order-to-delivery flow works on a phone |
 | W6 | **Rider app** | §5.4 incl. drop step + slide to confirm | Matches `rider.png`, the full pickup → delivery flow works with touch and keyboard |
 | W7 | **Landing** | §5.1 with live data and scroll motion | Matches `landing.png`, Lighthouse ≥ 90, works at 360 px |
-| W8 | Auth + demo roles | Identity accounts, web role guards, the role picker and one-click demo sign-in in the UI (the API's JWT and `POST /auth/demo` arrive in W2) | Each role sees only its screens, and a new visitor reaches the live demo in 1 click |
+| W8 | Auth + demo roles | Identity accounts, web role guards, the role picker and one-click demo sign-in in the UI (the API's JWT and `POST /auth/demo` arrive in W2). Customer sign-up with an optional phone, Google sign-in, riders added by a dispatcher and the sign-in page with its tour (approved 2026-11-29) | Each role sees only its screens, and a new visitor reaches the live demo in 1 click |
 | W9 | Realism | OSRM (Delhi-clipped extract) routes + ETAs, Redis live positions + backplane, zones | Riders follow real roads, and ETAs come from routes |
 | W10 | **Polish pass** | Every state in §5, reduced motion, a11y audit (axe + keyboard), perf budgets (§6.4), §11 items | Nothing frozen, blank or jumpy anywhere, and every budget is met |
 | W11 | Ship | Production Compose, deployment, README (architecture diagram, GIFs, 45 s demo video), k6 load test results | A public link works and the README shows *measured* numbers |

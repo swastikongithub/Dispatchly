@@ -30,6 +30,20 @@ Prerequisites: .NET 10 SDK, Node 24, Docker.
 
    The signing key must be at least 32 characters.
 
+   Two more are optional. The **dispatcher account** (dispatchers don't sign up) is created on
+   start from `Accounts:Dispatcher:Email` and `Accounts:Dispatcher:Password`
+   (`Accounts__Dispatcher__Email` and `Accounts__Dispatcher__Password` elsewhere). **Google
+   sign-in** needs an OAuth client of type "Web application" with `http://localhost:4200` as an
+   authorised JavaScript origin; without `Google:ClientId` and `Google:ClientSecret`
+   (`Google__ClientId`, `Google__ClientSecret`) the sign-in page hides its Google button:
+
+   ```bash
+   dotnet user-secrets --project src/Dispatchly.Api set "Accounts:Dispatcher:Email"    "<email>"
+   dotnet user-secrets --project src/Dispatchly.Api set "Accounts:Dispatcher:Password" "<password, 8+ characters>"
+   dotnet user-secrets --project src/Dispatchly.Api set "Google:ClientId"              "<id>.apps.googleusercontent.com"
+   dotnet user-secrets --project src/Dispatchly.Api set "Google:ClientSecret"          "<secret>"
+   ```
+
 3. **API.**
 
    ```bash
@@ -58,7 +72,7 @@ Prerequisites: .NET 10 SDK, Node 24, Docker.
 
 REST under `/api/v1`, JSON in and out. Errors are
 [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a `code` to switch on, e.g. 409
-`no_free_rider` or 422 `wrong_delivery_code`. Every call except demo sign-in needs a bearer
+`no_free_rider` or 422 `wrong_delivery_code`. Every call except signing in needs a bearer
 token:
 
 ```bash
@@ -68,6 +82,13 @@ curl -s -X POST localhost:5080/api/v1/auth/demo -H 'Content-Type: application/js
 | Method | Path                               | Who                  | What                                                                             |
 | ------ | ---------------------------------- | -------------------- | -------------------------------------------------------------------------------- |
 | POST   | `/api/v1/auth/demo`                | anyone               | A 12-hour token for the demo dispatcher, rider or customer                       |
+| POST   | `/api/v1/auth/register`            | anyone               | Sign up as a customer: name, email, password (8+ characters), phone if you like  |
+| POST   | `/api/v1/auth/login`               | anyone               | Sign in with an email and password; 5 wrong passwords lock it for 5 minutes      |
+| GET    | `/api/v1/auth/google`              | anyone               | The Google client ID for the sign-in popup, or null when Google isn't set up     |
+| POST   | `/api/v1/auth/google`              | anyone               | Sign in with the code from Google's popup; a new Google account is a customer    |
+| GET    | `/api/v1/me`                       | signed in            | Who is signed in: role, name, email and phone                                    |
+| PATCH  | `/api/v1/me`                       | customer account     | Add the phone number a customer needs to order (else 409 `phone_required`)       |
+| POST   | `/api/v1/riders`                   | dispatcher account   | Add a rider and the email and password they sign in with                         |
 | GET    | `/api/v1/orders?status=&late=`     | dispatcher           | The live order queue: needs rider, then running late, then by ETA                |
 | GET    | `/api/v1/orders/{code}`            | dispatcher, customer | One order with rider, route and timeline (customers: their own)                  |
 | POST   | `/api/v1/orders`                   | customer             | Place an order; the nearest free rider is assigned straight away if there is one |
