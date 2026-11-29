@@ -117,7 +117,16 @@ export class MapView {
         // narrow maps once the map is moved.
         attributionControl: {},
       });
-      this.map.once('load', () => this.ready.emit(this.map!));
+      this.map.once('load', () => {
+        // No one moves a map that isn't interactive, so on a narrow one the credit folds into
+        // its "i" button straight away, as MapLibre folds it once a person moves the map.
+        if (!this.interactive()) {
+          this.el
+            .querySelector('.maplibregl-compact-show')
+            ?.classList.remove('maplibregl-compact-show');
+        }
+        this.ready.emit(this.map!);
+      });
       destroyRef.onDestroy(() => this.map?.remove());
     });
     effect(() => {

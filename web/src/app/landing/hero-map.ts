@@ -180,12 +180,6 @@ export class HeroMap {
     this.map = map;
     this.reach = parseFloat(getComputedStyle(this.host).getPropertyValue('--spacing-64')) / 2;
     map.getCanvas().setAttribute('aria-label', 'Riders moving across central Delhi on a live map');
-    // The camera moves this map itself, so on a narrow one the credit folds into its "i" button
-    // straight away, as MapLibre folds it once a person moves the map.
-    map
-      .getContainer()
-      .querySelector('.maplibregl-compact-show')
-      ?.classList.remove('maplibregl-compact-show');
     this.addMarkers(this.host.clientHeight);
     setMarkerData(map, {
       places: places(this.store.tracking.order(), this.store.restaurants()),

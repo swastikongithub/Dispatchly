@@ -13,6 +13,7 @@ import { LucideArrowRight } from '@lucide/angular';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
+import { AssignSection } from './assign-section';
 import { HeroMap } from './hero-map';
 import { HowItWorks } from './how-it-works';
 import { LandingLayout } from './landing-layout';
@@ -30,6 +31,7 @@ import { LandingStore } from './landing-store';
 @Component({
   selector: 'app-landing-page',
   imports: [
+    AssignSection,
     Button,
     HeroMap,
     HowItWorks,
