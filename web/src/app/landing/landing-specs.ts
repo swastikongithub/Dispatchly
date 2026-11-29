@@ -15,14 +15,23 @@ const SPECS = [
   ['Runs on', 'Docker Compose: API, web app, database, cache and router'],
 ] as const;
 
-/** Tech specs, then "See it move." (design `landing.png`, the last two sections). */
+/**
+ * Tech specs, then "See it move." (design `landing.png`, the last two sections). Beside the
+ * specs' title, a line tying the stack to the live map at the top (§5.5).
+ */
 @Component({
   selector: 'app-landing-specs',
   imports: [Button, RouterLink],
+  styleUrl: './section-head.css',
   template: `
     <section id="specs" class="specs theme-light" aria-labelledby="specs-title">
       <div class="inner">
-        <h2 id="specs-title" class="title" data-reveal>Tech specs</h2>
+        <div class="top">
+          <h2 id="specs-title" class="title" data-reveal>Tech specs</h2>
+          <p class="intro" data-reveal>
+            The live map and numbers at the top of this page run on this stack, right now.
+          </p>
+        </div>
         <dl class="list">
           @for (spec of specs; track spec[0]) {
             <div class="row" data-reveal>

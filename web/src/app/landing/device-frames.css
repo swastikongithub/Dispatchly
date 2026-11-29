@@ -13,18 +13,31 @@
 p {
   margin: 0;
 }
-.eyebrow {
-  font-size: var(--text-body-small);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-accent-orange-text-on-light);
+/* Beside the title, under the line on what the three share: a link to each (§5.5). */
+.side {
+  max-width: var(--spacing-landing-cta-lead-max-width);
 }
-.title {
-  margin: var(--spacing-12) 0 0;
-  font-family: var(--font-display);
-  font-size: var(--text-section-title);
-  line-height: var(--text-section-title--line-height);
-  letter-spacing: var(--text-section-title--letter-spacing);
-  font-weight: var(--text-section-title--font-weight);
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-24);
+  margin-top: var(--spacing-16);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-semibold);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-6);
+  color: var(--color-accent-orange-text-on-light);
+  text-decoration: none;
+}
+.links a:hover {
+  opacity: var(--opacity-link-hover);
+}
+.links svg {
+  width: var(--icon-size-16);
+  height: var(--icon-size-16);
 }
 
 /* One row while they fit, bottoms aligned; the phones wrap below the dashboard on smaller screens. */
