@@ -2,3 +2,5 @@
 # Both are checked for drift as generated, so they keep the generators' formatting.
 src/app/core/api/openapi.json
 src/app/core/api/schema.d.ts
+# Recorded by `npm run record-city`, and kept compact.
+public/landing/city-loop.json

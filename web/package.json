@@ -9,6 +9,7 @@
     "test": "ng test",
     "icons": "node scripts/build-icons.mjs",
     "views": "node scripts/capture-views.mjs",
+    "record-city": "node scripts/record-city.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "tokens:check": "node scripts/build-tokens.mjs --check",
     "format": "prettier --write .",
