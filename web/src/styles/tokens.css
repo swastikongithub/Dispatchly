@@ -118,7 +118,7 @@
   --font-weight-bold: 700;
   --tracking-hero-display: -0.04em;
   --text-hero-display: clamp(52px, 7.4vw, 104px);
-  --text-hero-display--line-height: 0.98;
+  --text-hero-display--line-height: 1.02;
   --text-hero-display--letter-spacing: -0.04em;
   --text-hero-display--font-weight: 700;
   --tracking-cta-display: -0.04em;

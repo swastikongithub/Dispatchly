@@ -138,7 +138,7 @@ export const tokens = {
       family: 'display',
       size: 'clamp(52px, 7.4vw, 104px)',
       weight: 700,
-      lineHeight: 0.98,
+      lineHeight: 1.02,
       tracking: '-0.04em',
     },
     ctaDisplay: {

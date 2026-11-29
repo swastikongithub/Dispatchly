@@ -116,7 +116,7 @@
   },
 
   "type": {
-    "heroDisplay":   { "family": "display", "size": "clamp(52px, 7.4vw, 104px)", "weight": 700, "lineHeight": 0.98, "tracking": "-0.04em" },
+    "heroDisplay":   { "family": "display", "size": "clamp(52px, 7.4vw, 104px)", "weight": 700, "lineHeight": 1.02, "tracking": "-0.04em" },
     "ctaDisplay":    { "family": "display", "size": "clamp(48px, 6vw, 88px)", "weight": 700, "lineHeight": 1.0, "tracking": "-0.04em" },
     "sectionTitle":  { "family": "display", "size": "clamp(40px, 4.6vw, 64px)", "weight": 700, "lineHeight": 1.02, "tracking": "-0.035em" },
     "etaHero":       { "family": "display", "size": "56px", "weight": 700, "lineHeight": 1.0, "tracking": "-0.035em" },
