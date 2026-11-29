@@ -18,6 +18,11 @@
 .map {
   position: absolute;
   inset: 0;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+.map.ready {
+  opacity: 1;
 }
 /* The OpenStreetMap credit sits top right, clear of the tracking card. */
 .map ::ng-deep .maplibregl-ctrl-bottom-right {

@@ -64,14 +64,17 @@ const active = (order: OrderDetails | null) =>
   selector: 'app-hero-map',
   imports: [HeroCard, MapView, Roll],
   template: `
-    <app-map-view
-      class="map"
-      theme="dark"
-      [center]="center"
-      [zoom]="zoom()"
-      [interactive]="false"
-      (ready)="ready($event)"
-    />
+    @if (store.started()) {
+      <app-map-view
+        class="map"
+        [class.ready]="mapReady()"
+        theme="dark"
+        [center]="center"
+        [zoom]="zoom()"
+        [interactive]="false"
+        (ready)="ready($event)"
+      />
+    }
     <div class="chip riders" [attr.aria-busy]="!store.stats() || null">
       <p class="live">
         <span class="dot" aria-hidden="true"></span>
@@ -116,6 +119,8 @@ export class HeroMap {
     return ping ? [ping] : [];
   });
 
+  /** The map fades in once drawn, over the land colour the frame starts as. */
+  protected readonly mapReady = signal(false);
   private readonly height = signal(DESIGN_HEIGHT);
   private readonly onScreen = signal(true);
   private readonly reducedMotion = prefersReducedMotion();
@@ -184,6 +189,7 @@ export class HeroMap {
     setMarkerData(map, {
       places: places(this.store.tracking.order(), this.store.restaurants()),
     });
+    this.mapReady.set(true);
   }
 
   private addMarkers(height: number): void {

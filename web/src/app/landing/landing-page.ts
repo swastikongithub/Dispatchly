@@ -56,6 +56,7 @@ export class LandingPage {
   /** Until the strip scrolls into view, every digit reads 0, then each rolls up to its value. */
   private readonly counted = signal(prefersReducedMotion());
   private readonly statsStrip = viewChild.required<ElementRef<HTMLElement>>('strip');
+  private readonly actions = viewChild.required<ElementRef<HTMLElement>>('actions');
 
   protected readonly stats = computed(() => {
     const stats = this.store.stats();
@@ -80,7 +81,18 @@ export class LandingPage {
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      this.store.start();
+      // A finished entrance is dropped: the pitch is then painted at rest, which is when the
+      // browser counts it as drawn (its fade runs off the main thread, out of sight of LCP).
+      host.addEventListener('animationend', ({ target }) => {
+        if (target instanceof HTMLElement) target.classList.remove('rise');
+      });
+      // The city (its data, then the map) and the scroll scenes start once the pitch has risen
+      // in: on a slow phone their work would otherwise hold back the headline.
+      void entered(this.actions().nativeElement).then(() => {
+        if (destroyRef.destroyed) return;
+        this.store.start();
+        motion.start();
+      });
       void motion.reveal(host);
       if (this.counted()) return;
       const seen = new IntersectionObserver(
@@ -95,4 +107,17 @@ export class LandingPage {
       destroyRef.onDestroy(() => seen.disconnect());
     });
   }
+}
+
+/** Once `el`'s entrance has finished; at once if it has none. */
+function entered(el: HTMLElement): Promise<void> {
+  if (!el.getAnimations().length) return Promise.resolve();
+  return new Promise((resolve) => {
+    const end = (event: AnimationEvent) => {
+      if (event.target !== el) return;
+      el.removeEventListener('animationend', end);
+      resolve();
+    };
+    el.addEventListener('animationend', end);
+  });
 }

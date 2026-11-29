@@ -17,26 +17,36 @@ export const STAGGER_S = ms(tokens.motion.duration.headlineStagger) / 1000;
 export const SCRUB_S = ms(tokens.motion.duration.progress) / 1000;
 
 /**
- * The landing page's scroll motion (PLAN.md §5.1): GSAP and ScrollTrigger, loaded once the page
- * has drawn, for each section's scenes. Reveals run once and never loop; under reduced motion
+ * The landing page's scroll motion (PLAN.md §5.1): GSAP and ScrollTrigger, loaded once the
+ * pitch has risen in, for each section's scenes. Reveals run once and never loop; under reduced motion
  * nothing moves and every scene shows its last frame.
  */
 @Injectable()
 export class LandingMotion {
   readonly reduced = prefersReducedMotion();
   private readonly destroyRef = inject(DestroyRef);
+  private begin!: () => void;
+  private readonly started = new Promise<void>((resolve) => (this.begin = resolve));
   private loading?: Promise<Gsaps>;
 
-  load(): Promise<Gsaps> {
-    return (this.loading ??= Promise.all([
-      import('gsap'),
-      import('gsap/ScrollTrigger'),
-      import('gsap/CustomEase'),
-    ]).then(([{ gsap }, { ScrollTrigger }, { CustomEase }]) => {
-      gsap.registerPlugin(ScrollTrigger, CustomEase);
-      CustomEase.create('enter', ENTER);
-      return { gsap, ScrollTrigger };
-    }));
+  /** Lets GSAP load: the page calls it once its entrance has played. */
+  start(): void {
+    this.begin();
+  }
+
+  /** GSAP and its plugins, for one section's scenes: each section sets up in a task of its own. */
+  async load(): Promise<Gsaps> {
+    const gsaps = await (this.loading ??= this.started
+      .then(() =>
+        Promise.all([import('gsap'), import('gsap/ScrollTrigger'), import('gsap/CustomEase')]),
+      )
+      .then(([{ gsap }, { ScrollTrigger }, { CustomEase }]) => {
+        gsap.registerPlugin(ScrollTrigger, CustomEase);
+        CustomEase.create('enter', ENTER);
+        return { gsap, ScrollTrigger };
+      }));
+    await new Promise((resolve) => setTimeout(resolve));
+    return gsaps;
   }
 
   /** Each `[data-reveal]` in `scope` rises and fades in once, as it scrolls into view. */

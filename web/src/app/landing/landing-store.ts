@@ -66,6 +66,8 @@ export class LandingStore {
   readonly newOrder = signal<NewOrder | null>(null);
   readonly restaurants = signal<Place[]>([]);
   readonly source = signal<LandingSource>('connecting');
+  /** Set by start(): the hero's map loads from then on. */
+  readonly started = signal(false);
   /** Goes up each time the riders start over (a fresh snapshot, or the recording looping). */
   readonly restarts = signal(0);
 
@@ -103,6 +105,7 @@ export class LandingStore {
 
   /** Connects as the demo customer and joins the public group; plays the recording if it can't. */
   start(): void {
+    this.started.set(true);
     const hub = new LiveHub({
       token: async () => (await this.session.signIn('Customer')).token,
       onConnect: () => this.connected(),
