@@ -156,22 +156,34 @@ p {
 
 .numbers {
   padding-top: var(--spacing-56);
-  padding-bottom: var(--spacing-104);
+  padding-bottom: var(--spacing-72);
+  text-align: center;
 }
 .stats {
   display: flex;
   flex-wrap: wrap;
 }
+/* Each number in the middle of its column, under the centred pitch (§5.5). */
 .stats ui-stat {
   flex: 1 1 var(--spacing-landing-stat-flex-basis);
+  display: grid;
+  justify-items: center;
+  padding-inline: var(--spacing-12);
 }
 :host(.compact) .stats ui-stat {
   flex-basis: 50%;
 }
+/* The live dot leads the line, and stays with it when the note wraps on a phone. */
 .note {
-  margin-top: var(--spacing-20);
+  margin-top: var(--spacing-28);
   font-size: var(--text-meta);
   color: var(--color-dark-text-tertiary);
+  text-wrap: balance;
+}
+.note .dot {
+  display: inline-block;
+  margin-right: var(--spacing-8);
+  vertical-align: middle;
 }
 
 .footer {

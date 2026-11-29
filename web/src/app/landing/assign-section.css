@@ -10,7 +10,7 @@
 .inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: var(--spacing-56);
   max-width: var(--spacing-content-max-width);
   margin: 0 auto;
@@ -66,7 +66,8 @@ dd {
   position: relative;
   flex: 1 1 var(--spacing-landing-assign-map-flex-basis);
   min-width: 0;
-  height: var(--spacing-landing-assign-map-height);
+  /* As tall as the text beside it (§5.5), never shorter than the design's frame. */
+  min-height: var(--spacing-landing-assign-map-height);
   border-radius: var(--radius-hero-card);
   overflow: hidden;
   border: var(--border-width-hairline) solid var(--color-light-border);
@@ -149,11 +150,14 @@ dd {
   fill: var(--color-marker-light-pill-ink-text);
 }
 
+/* Centred at the bottom, the same inset from the frame on every side it's near (§5.5). */
 .toast {
   position: absolute;
   left: var(--spacing-landing-assign-toast-inset);
+  right: var(--spacing-landing-assign-toast-inset);
   bottom: var(--spacing-landing-assign-toast-inset);
-  margin-right: var(--spacing-landing-assign-toast-inset);
+  width: fit-content;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   gap: var(--spacing-10);
@@ -183,4 +187,11 @@ strong {
 }
 .muted {
   color: var(--color-light-text-secondary);
+}
+/* On a phone the details take their own line, rather than breaking mid-phrase. */
+:host(.compact) .muted {
+  display: block;
+}
+:host(.compact) .sep {
+  display: none;
 }
