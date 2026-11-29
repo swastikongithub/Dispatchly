@@ -28,41 +28,11 @@ p {
   padding-inline: var(--gutter);
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-20);
-  padding-block: var(--spacing-18);
-}
-.brand {
-  display: flex;
-  text-decoration: none;
-  color: var(--color-dark-text-primary-landing);
-}
-.nav {
-  display: flex;
-  gap: var(--spacing-28);
-  margin-left: auto;
-  font-size: var(--text-ui);
-}
 .nav a,
 .footer-nav a {
   color: var(--color-dark-text-secondary-alt);
   text-decoration: none;
   white-space: nowrap;
-}
-/* Phones (§5.5): the links take their own row under the brand, and scroll sideways. */
-:host(.compact) .nav {
-  order: 1;
-  flex: 1 0 100%;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: var(--spacing-4) var(--gutter);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-:host(.compact) .open {
-  margin-left: auto;
 }
 
 .hero {

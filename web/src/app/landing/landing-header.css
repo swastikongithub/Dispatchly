@@ -1,0 +1,49 @@
+/* The landing header: the brand, the section links and the account links. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-20);
+  padding-block: var(--spacing-18);
+}
+.brand {
+  display: flex;
+  text-decoration: none;
+  color: var(--color-dark-text-primary-landing);
+}
+.nav {
+  display: flex;
+  gap: var(--spacing-28);
+  margin-left: auto;
+  font-size: var(--text-ui);
+}
+/* Phones (§5.5): the links take their own row under the brand, and scroll sideways. */
+:host(.compact) .nav {
+  order: 1;
+  flex: 1 0 100%;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--spacing-4) var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/*
+ * Where the design's Open dashboard was (§5.5): the app now takes an account. As far from the
+ * nav as its links are from each other; a tablet too narrow for one row puts it on the right.
+ */
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-20);
+  margin-left: var(--spacing-8);
+}
+.signin {
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-dark-text-primary-landing);
+  text-decoration: none;
+  white-space: nowrap;
+}
+:host(.compact) .account {
+  margin-left: auto;
+}

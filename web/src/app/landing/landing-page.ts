@@ -45,7 +45,7 @@ import { LandingStore } from './landing-store';
   ],
   providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion],
   templateUrl: './landing-page.html',
-  styleUrl: './landing-page.css',
+  styleUrls: ['./landing-page.css', './landing-header.css'],
   host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
 })
 export class LandingPage {

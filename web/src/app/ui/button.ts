@@ -3,7 +3,7 @@ import { booleanAttribute, Component, input } from '@angular/core';
 /**
  * Text buttons from the designs, on a native <button> or <a>:
  * - primary: orange pill, ink text, 16/600, 14×24 (landing "Open live dashboard")
- * - contrast: light pill, ink text, 14/600, 9×16 (landing header "Open dashboard")
+ * - contrast: light pill, ink text, 14/600, 9×16 (landing header "Sign up")
  * - outline: 1px 16% white border pill, 16/600, 14×18 (landing "Track a demo order")
  * - secondary: raised fill, 44px tall with a 12px radius (dashboard), or 48px with 14px (size="lg", rider)
  * - menu: raised fill, 10px radius, 14/500, 8×12 (dashboard "Central Delhi")
