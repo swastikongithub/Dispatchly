@@ -15,21 +15,34 @@ import { LandingMotion, REVEAL_S, SCRUB_S, STAGGER_S } from './landing-motion';
 import { RideScene } from './ride-scene';
 
 const BEATS = 4;
+/**
+ * Wide, the section holds still for this many screens of scrolling. The ride starts as it comes
+ * up the screen and ends as it's let go: about half a screen a step, slow enough to watch each
+ * one (§5.5).
+ */
+const RIDE_SCREENS = 1.4;
 
 /**
- * How it works (design `landing.png`, `#how`): four steps, with the ride above them (§5.5). As
- * the section scrolls by, the rider plays the order out and each step rises in, its connector
- * drawing left to right, as the ride reaches it. On a phone the steps stack and the ride stays
- * in view above them. Reduced motion: the ride's last frame, every step in place.
+ * How it works (design `landing.png`, `#how`): four steps, with the ride above them (§5.5). Wide,
+ * the section holds still while scrolling plays the order out, and each step rises in, its
+ * connector drawing left to right, as the ride reaches it. On a phone the steps stack and the
+ * ride stays in view above them. Reduced motion: the ride's last frame, every step in place.
  */
 @Component({
   selector: 'app-how-it-works',
   imports: [LucideArrowRight, RideScene, SegmentedProgress],
   template: `
-    <section id="how" class="how theme-light" aria-labelledby="how-title">
+    <section #section id="how" class="how theme-light" aria-labelledby="how-title">
       <div class="inner">
-        <p class="eyebrow" data-reveal>How it works</p>
-        <h2 id="how-title" class="title" data-reveal>From tap to door<br />in four moves.</h2>
+        <div class="top">
+          <div>
+            <p class="eyebrow" data-reveal>How it works</p>
+            <h2 id="how-title" class="title" data-reveal>From tap to door<br />in four moves.</h2>
+          </div>
+          <p class="intro" data-reveal>
+            Follow one order the whole way, from the customer’s tap to the handover at their door.
+          </p>
+        </div>
         <app-ride-scene #ride class="ride" />
         <ol #steps class="steps">
           <li class="step">
@@ -89,7 +102,7 @@ const BEATS = 4;
       </div>
     </section>
   `,
-  styleUrl: './how-it-works.css',
+  styleUrls: ['./section-head.css', './how-it-works.css'],
   host: { '[class.compact]': 'layout.compact()' },
 })
 export class HowItWorks {
@@ -97,8 +110,9 @@ export class HowItWorks {
   protected readonly stroke = tokens.icon.strokeEmphasis;
   protected readonly progressSteps = STEPS;
 
+  private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
   private readonly scene = viewChild.required<RideScene>('ride');
-  private readonly ride = viewChild.required('ride', { read: ElementRef });
+  private readonly strip = viewChild.required('ride', { read: ElementRef<HTMLElement> });
   private readonly steps = viewChild.required<ElementRef<HTMLOListElement>>('steps');
 
   constructor() {
@@ -151,19 +165,44 @@ export class HowItWorks {
               });
             }
           };
+          const section = this.section().nativeElement;
+          const strip = this.strip().nativeElement;
+          // Wide, the section holds still with its top at the top of the screen. When it's
+          // taller than the screen, it's held further down, with the ride where the title was
+          // (the section's padding from the top), or its bottom at the bottom if that's less.
+          const held = () => {
+            const over = section.offsetHeight - innerHeight;
+            if (over <= 0) return 0;
+            const ride = strip.getBoundingClientRect().top - section.getBoundingClientRect().top;
+            return Math.max(
+              0,
+              Math.min(over, ride - parseFloat(getComputedStyle(section).paddingTop)),
+            );
+          };
+          // Placed first, so the triggers further down allow for the room it takes.
+          const pin = compact
+            ? null
+            : ScrollTrigger.create({
+                trigger: section,
+                start: () => `top+=${held()} top`,
+                end: () => `+=${innerHeight * RIDE_SCREENS}`,
+                pin: true,
+                refreshPriority: 1,
+              });
           const trigger = ScrollTrigger.create({
             animation: ride,
-            // Wide, the ride plays while the strip crosses the screen; on a phone, while the
-            // stacked steps pass under it.
-            trigger: compact ? list : this.ride().nativeElement,
-            start: compact ? 'top 80%' : 'top 85%',
-            end: compact ? 'bottom 70%' : 'top 20%',
+            // Wide, the ride plays from the section coming up the screen until it's let go; on
+            // a phone, while the stacked steps pass under it.
+            trigger: compact ? list : section,
+            start: compact ? 'top 80%' : 'top 60%',
+            end: compact ? 'bottom 70%' : () => pin!.end,
             scrub: SCRUB_S,
             invalidateOnRefresh: true,
             onUpdate: (self) => reveal(self.progress),
             onRefresh: (self) => reveal(self.progress),
           });
           reveal(trigger.progress);
+          ScrollTrigger.refresh();
         },
       );
     });

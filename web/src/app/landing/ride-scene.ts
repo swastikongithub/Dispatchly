@@ -17,6 +17,13 @@ const GROUND = 116;
 const RIDER = { width: 96, height: 88, box: { x: 14, y: 36 } };
 const CAFE = { width: 112, height: 84, door: { x: 90, y: 70 } };
 const HOUSE = { width: 80, height: 100 };
+/** The customer's phone, floating over step 1, and where its pin lands on the screen. */
+const PHONE = { width: 52, height: 88, lift: 12, pin: { x: 26, y: 44 } };
+/** The gap between the steps under the strip (--spacing-32), in the scene's units. */
+const STEP_GAP = 32;
+/** The search spreads out from the café in three rings, a little past the rider. */
+const RINGS = [0, 1, 2];
+const RING_REACH = 40;
 const WHEEL_RADIUS = 12;
 /** The customer steps out of the door, then reaches for the parcel. */
 const STEP_OUT = -20;
@@ -42,8 +49,10 @@ const STRIPES = Array.from({ length: 8 }, (_, i) => ({
 
 /**
  * The ride through "How it works" (§5.5, approved concept): a flat street in the design's
- * colours. A free rider (blue, as on the map) gets the ping and turns orange, rides to the café,
- * takes the parcel into the Dispatchly box, rides on and hands it over at the customer's door.
+ * colours, a scene over each step. Wide, the customer's phone drops its pin and the order flies
+ * to the café; the search spreads out from the café in rings until it reaches a free rider
+ * (blue, as on the map), who gets the ping, turns orange and rides over; the parcel goes into
+ * the Dispatchly box, and the rider rides on and hands it over at the customer's door.
  * Decorative: the steps beside it say the same in words. The section scrubs its timeline.
  */
 @Component({
@@ -51,7 +60,36 @@ const STRIPES = Array.from({ length: 8 }, (_, i) => ({
   template: `
     <svg [attr.viewBox]="'0 0 ' + span() + ' ' + height" aria-hidden="true">
       <path class="city" [attr.d]="skyline()" />
+      <g class="search" [attr.stroke-width]="rings.stroke" [attr.stroke-dasharray]="rings.dash">
+        @for (ring of searchRings; track ring) {
+          <circle [attr.cx]="cafeCentre()" [attr.cy]="ground - cafe.height / 2" r="0" />
+        }
+      </g>
       <line class="ground" x1="0" [attr.x2]="span()" [attr.y1]="ground" [attr.y2]="ground" />
+
+      @if (!layout.compact()) {
+        <g [attr.transform]="'translate(' + phoneLeft() + ' ' + phoneTop + ')'">
+          <ellipse
+            class="shadow"
+            [attr.cx]="phone.width / 2"
+            [attr.cy]="ground - phoneTop"
+            rx="20"
+            ry="3"
+          />
+          <g class="phone">
+            <rect class="ink" [attr.width]="phone.width" [attr.height]="phone.height" rx="9" />
+            <rect class="screen" x="4" y="6" width="44" height="76" rx="5" />
+            <path class="road" d="M4 24h44M30 6v76M4 62l44-16" />
+            <rect class="cta" x="9" y="68" width="34" height="9" rx="4.5" />
+            <circle class="drop-ring" [attr.cx]="phone.pin.x" [attr.cy]="phone.pin.y" r="6" />
+            <g class="pin">
+              <path class="orange" d="M26 44c-5.5-6-8-9.5-8-13a8 8 0 0 1 16 0c0 3.5-2.5 7-8 13z" />
+              <circle class="paper-fill" cx="26" cy="31" r="3" />
+            </g>
+          </g>
+        </g>
+        <circle class="order" r="5" />
+      }
 
       <g [attr.transform]="'translate(' + cafeLeft() + ' ' + (ground - cafe.height) + ')'">
         <rect class="facade" x="4" y="22" width="104" height="62" />
@@ -130,6 +168,10 @@ const STRIPES = Array.from({ length: 8 }, (_, i) => ({
           <circle class="ink" cx="38" cy="13" r="9.5" />
           <rect class="light" x="40" y="10" width="9" height="6" rx="3" />
           <circle class="ping" cx="38" cy="13" r="12" />
+          <g class="got">
+            <circle class="orange" cx="38" cy="-12" r="9" />
+            <path class="tick" d="M33.5-12l3 3 5.5-6" />
+          </g>
           @for (cx of wheels; track cx) {
             <g class="wheel">
               <circle class="ink" [attr.cx]="cx" cy="76" r="12" />
@@ -265,16 +307,45 @@ const STRIPES = Array.from({ length: 8 }, (_, i) => ({
       stroke: var(--color-accent-orange-text-on-light);
       stroke-width: var(--border-width-step-badge);
     }
+    .search {
+      fill: none;
+      stroke: var(--color-marker-light-search-rings);
+    }
+    .shadow {
+      fill: var(--color-light-track-on-surface-alt);
+    }
+    .screen,
+    .paper-fill {
+      fill: var(--color-light-surface);
+    }
+    .road {
+      fill: none;
+      stroke: var(--color-light-track-on-surface-alt);
+      stroke-width: var(--spacing-3);
+    }
+    .cta,
+    .order {
+      fill: var(--color-accent-orange);
+    }
+    .drop-ring {
+      fill: none;
+      stroke: var(--color-accent-orange);
+      stroke-width: var(--spacing-2);
+    }
     .ticket,
     .customer,
     .check,
-    .parcel {
+    .parcel,
+    .pin,
+    .drop-ring,
+    .order,
+    .got {
       opacity: 0;
     }
   `,
 })
 export class RideScene {
-  private readonly layout = inject(LandingLayout);
+  protected readonly layout = inject(LandingLayout);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   protected readonly height = HEIGHT;
@@ -282,6 +353,10 @@ export class RideScene {
   protected readonly rider = RIDER;
   protected readonly cafe = CAFE;
   protected readonly house = HOUSE;
+  protected readonly phone = PHONE;
+  protected readonly phoneTop = GROUND - PHONE.lift - PHONE.height;
+  protected readonly searchRings = RINGS;
+  protected readonly rings = tokens.marker.geometry.landingAssign.searchRings;
   protected readonly stripes = STRIPES;
   protected readonly stepOut = STEP_OUT;
   protected readonly wheels = [20, 78];
@@ -290,10 +365,12 @@ export class RideScene {
 
   /** The strip's width in the scene's units. */
   protected readonly span = signal(1200);
-  /** Wide, the café stands under step 3; on a phone, at the left edge. */
-  private readonly cafeCentre = computed(() =>
-    this.layout.compact() ? CAFE.width / 2 - 24 : Math.round(this.span() * 0.6),
+  /** Wide, the café stands over step 3; on a phone, at the left edge. */
+  protected readonly cafeCentre = computed(() =>
+    this.layout.compact() ? CAFE.width / 2 - 24 : this.column(2),
   );
+  /** The phone floats over step 1. */
+  protected readonly phoneLeft = computed(() => this.column(0) - PHONE.width / 2);
   protected readonly cafeLeft = computed(() => this.cafeCentre() - CAFE.width / 2);
   protected readonly houseLeft = computed(() => this.span() - HOUSE.width);
   /** One path for the whole skyline, a little wider than the strip for the drift. */
@@ -321,10 +398,16 @@ export class RideScene {
     });
   }
 
+  /** The middle of step `i`'s column (0 to 3) on a wide screen, in the scene's units. */
+  private column(i: number): number {
+    const width = (this.span() - 3 * STEP_GAP) / 4;
+    return Math.round(i * (width + STEP_GAP) + width / 2);
+  }
+
   /** Where the rider stands at each point of the story, in the scene's units. */
   private stops() {
-    // On a phone there's no room to wait at the left: the rider rides in.
-    const start = this.layout.compact() ? -RIDER.width - 36 : 0;
+    // Wide, the rider waits over step 2; on a phone there's no room to wait: the rider rides in.
+    const start = this.layout.compact() ? -RIDER.width - 36 : this.column(1) - RIDER.width / 2;
     // Parked just past the café, the box clear of its door.
     const cafe = this.cafeLeft() + CAFE.width + 4;
     const door = this.houseLeft() - RIDER.width - 10;
@@ -374,25 +457,69 @@ export class RideScene {
     };
 
     gsap.set(wheels, { transformOrigin: '50% 50%' });
-    tl.set(rider, { x: () => this.stops().start }, 0)
-      // 1 · Placed: the order lands at the café.
+    tl.set(rider, { x: () => this.stops().start }, 0);
+    // 1 · Placed: on the phone the pin drops and the order flies to the café, where it lands.
+    let landed = 0.15;
+    if (!this.layout.compact()) {
+      const pin = at(() => this.phoneLeft() + PHONE.pin.x, this.phoneTop + PHONE.pin.y - 14);
+      const ticket = at(() => this.cafeLeft() + 57, GROUND - CAFE.height - 18);
+      tl.to(q('.cta'), { opacity: 0.6, duration: 0.05 }, 0.05)
+        .to(q('.cta'), { opacity: 1, duration: 0.05 }, 0.1)
+        .fromTo(
+          q('.pin'),
+          { opacity: 0, y: -24 },
+          { opacity: 1, y: 0, duration: 0.25, ease: 'bounce.out' },
+          0.1,
+        )
+        .fromTo(
+          q('.drop-ring'),
+          { opacity: 1, scale: 0.4, transformOrigin: '50% 50%' },
+          { opacity: 0, scale: 2.4, duration: 0.3, immediateRender: false },
+          0.33,
+        )
+        .set(q('.order'), { x: pin.x, y: pin.y, opacity: 1 }, 0.45)
+        .to(q('.order'), { x: ticket.x, duration: 0.35, ease: 'power1.inOut' }, 0.45)
+        .to(q('.order'), { y: 8, duration: 0.17, ease: 'power2.out' }, 0.45)
+        .to(q('.order'), { y: ticket.y, duration: 0.18, ease: 'power2.in' }, 0.62)
+        .set(q('.order'), { opacity: 0 }, 0.8);
+      landed = 0.78;
+    }
+    tl.fromTo(
+      q('.ticket'),
+      { opacity: 0, scale: 0, transformOrigin: '50% 100%' },
+      { opacity: 1, scale: 1, duration: 0.2, ease: 'back.out(2)' },
+      landed,
+    );
+    // 2 · Assigned: the search spreads out from the café until it reaches the nearest free
+    // rider, who gets the ping, turns orange and rides over.
+    const reach = () =>
+      Math.abs(this.cafeCentre() - (this.stops().start + RIDER.width / 2)) + RING_REACH;
+    const rings = q('.search circle');
+    for (const i of RINGS) {
+      tl.fromTo(
+        rings[i]!,
+        { attr: { r: 0 }, opacity: 1 },
+        { attr: { r: reach }, opacity: 0, duration: 0.5, ease: 'power1.out' },
+        1 + i * 0.12,
+      );
+    }
+    tl.set(q('.ping'), { opacity: 1, scale: 0.6, transformOrigin: '50% 50%' }, 1.35)
+      .to(q('.ping'), { opacity: 0, scale: 2.6, duration: 0.4 }, 1.35)
+      .to(q('.busy'), { opacity: 1, duration: 0.15 }, 1.4)
       .fromTo(
-        q('.ticket'),
+        q('.got'),
         { opacity: 0, scale: 0, transformOrigin: '50% 100%' },
-        { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' },
-        0.15,
-      )
-      // 2 · Assigned: the ping, the jacket turns orange, off to the café.
-      .set(q('.ping'), { opacity: 1, scale: 0.6, transformOrigin: '50% 50%' }, 1.05)
-      .to(q('.ping'), { opacity: 0, scale: 2.6, duration: 0.4 }, 1.05)
-      .to(q('.busy'), { opacity: 1, duration: 0.15 }, 1.1);
-    ride('cafe', 1.3, 0.7);
+        { opacity: 1, scale: 1, duration: 0.12, ease: 'back.out(2.5)' },
+        1.42,
+      );
+    ride('cafe', 1.55, 0.5);
     // 3 · Picked up: the parcel goes into the box.
     toss(cafeDoor, box('cafe'), 2.15);
     tl.set(parcel, { opacity: 0 }, 2.51)
       .to(q('.box'), { scale: 1.12, transformOrigin: '50% 100%', duration: 0.05 }, 2.5)
       .to(q('.box'), { scale: 1, duration: 0.1 }, 2.55)
-      .to(q('.ticket'), { opacity: 0, duration: 0.1 }, 2.6);
+      .to(q('.ticket'), { opacity: 0, duration: 0.1 }, 2.6)
+      .to(q('.got'), { opacity: 0, duration: 0.1 }, 2.6);
     // 4 · Delivered: on to the door, which opens; the parcel changes hands.
     ride('door', 3, 0.55);
     tl.to(q('.door'), { scaleX: 0.15, transformOrigin: '0% 50%', duration: 0.12 }, 3.5)
