@@ -243,6 +243,30 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void The_demo_customer_orders_every_few_minutes_so_the_landing_page_has_one_to_follow()
+    {
+        const int Visitor = 102;
+        var city = CityOf(KhanMarket, KhanMarket.Move(90, 2_000));
+        IReadOnlyList<Logged> PlacedIn16Minutes(SimulatorOptions options)
+        {
+            var fake = new FakeCity(Simulation(options, demoCustomerId: Visitor), city, Lunch);
+            for (var i = 0; i < 480; i++)
+            {
+                fake.Tick();
+            }
+            return [.. fake.Log.Where(l => l.Action is PlaceOrder)];
+        }
+
+        // On the first tick, then every 5 minutes, however quiet the rest of the city is.
+        var placed = PlacedIn16Minutes(new SimulatorOptions { OrdersPerMinute = 0, DemoCustomerOrderEvery = TimeSpan.FromMinutes(5) });
+        var first = Lunch + TwoSeconds;
+        Assert.Equal([first, first.AddMinutes(5), first.AddMinutes(10), first.AddMinutes(15)], placed.Select(l => l.At));
+        Assert.All(placed, l => Assert.Equal(Visitor, ((PlaceOrder)l.Action).CustomerId));
+
+        Assert.Empty(PlacedIn16Minutes(new SimulatorOptions { OrdersPerMinute = 0, DemoCustomerOrderEvery = TimeSpan.Zero }));
+    }
+
+    [Fact]
     public void Each_new_order_is_one_a_customer_could_place()
     {
         SimulatedRestaurant[] restaurants =
@@ -362,8 +386,8 @@ public sealed partial class CitySimulationTests
 
     // ---- The world --------------------------------------------------------------------------
 
-    private static CitySimulation Simulation(SimulatorOptions? options = null, int? demoRiderId = null) =>
-        new(options ?? new SimulatorOptions { OrdersPerMinute = 0 }, Delhi, demoRiderId);
+    private static CitySimulation Simulation(SimulatorOptions? options = null, int? demoRiderId = null, int? demoCustomerId = null) =>
+        new(options ?? new SimulatorOptions { OrdersPerMinute = 0 }, Delhi, demoRiderId, demoCustomerId);
 
     private static SimulatedRestaurant Restaurant(int id, string area, GeoPoint at) =>
         new(id, area, at, ["cold-brew", "croissant", "flat-white"]);

@@ -26,6 +26,10 @@ export const routes: Routes = [
     title: 'Styleguide · Dispatchly',
     loadComponent: () => import('./styleguide/styleguide').then((m) => m.Styleguide),
   },
-  // Until the landing page (W7), the home page is the dashboard.
-  { path: '', pathMatch: 'full', redirectTo: 'dispatch' },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Dispatchly',
+    loadComponent: () => import('./landing/landing-page').then((m) => m.LandingPage),
+  },
 ];

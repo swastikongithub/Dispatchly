@@ -49,8 +49,10 @@ internal sealed class SimulatorWorker(
                     var services = scope.ServiceProvider;
                     if (simulation is null)
                     {
-                        var demoRider = await services.GetRequiredService<IDemoAccounts>().RiderAsync(stoppingToken);
-                        simulation = new CitySimulation(options, policy.CityUtcOffset, demoRider?.Id);
+                        var demo = services.GetRequiredService<IDemoAccounts>();
+                        var demoRider = await demo.RiderAsync(stoppingToken);
+                        var demoCustomer = await demo.CustomerAsync(stoppingToken);
+                        simulation = new CitySimulation(options, policy.CityUtcOffset, demoRider?.Id, demoCustomer?.Id);
                     }
                     var reader = services.GetRequiredService<ISimulationReader>();
                     if (city is null || now - cityAt > CityRefresh)

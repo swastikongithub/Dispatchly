@@ -19,6 +19,7 @@ public sealed class LiveClient : IAsyncDisposable
         [LiveMessages.EtaChanged] = 1,
         [LiveMessages.StatsChanged] = 2,
         [LiveMessages.OrderChanged] = 2,
+        [LiveMessages.OrderPlaced] = 2,
         [LiveMessages.TaskAssigned] = 2,
         [LiveMessages.TaskChanged] = 2,
         [LiveMessages.SupportMessage] = 2,

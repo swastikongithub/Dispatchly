@@ -1,0 +1,94 @@
+:host {
+  display: block;
+}
+.views {
+  background: var(--color-light-surface);
+  color: var(--color-light-text-primary);
+  padding: var(--spacing-section-padding-y) var(--spacing-page-gutter) var(--spacing-120);
+}
+.inner {
+  max-width: var(--spacing-content-max-width);
+  margin: 0 auto;
+}
+p {
+  margin: 0;
+}
+/* Beside the title, under the line on what the three share: a link to each (§5.5). */
+.side {
+  max-width: var(--spacing-landing-cta-lead-max-width);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-24);
+  margin-top: var(--spacing-16);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-semibold);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-6);
+  color: var(--color-accent-orange-text-on-light);
+  text-decoration: none;
+}
+.links a:hover {
+  opacity: var(--opacity-link-hover);
+}
+.links svg {
+  width: var(--icon-size-16);
+  height: var(--icon-size-16);
+}
+
+/* One row while they fit, bottoms aligned; the phones wrap below the dashboard on smaller screens. */
+.devices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: var(--spacing-24);
+  margin-top: var(--spacing-64);
+}
+.device {
+  margin: 0;
+  max-width: 100%;
+}
+img {
+  display: block;
+}
+/* The dashboard's 648 × 405 screen inside a hairline; it scales down to the width it has. */
+.desktop .frame {
+  width: calc(var(--spacing-landing-device-desktop-width) + 2 * var(--border-width-hairline));
+  max-width: 100%;
+  overflow: hidden;
+  border: var(--border-width-hairline) solid var(--color-light-border);
+  border-radius: var(--radius-card-small);
+  background: var(--color-dark-canvas);
+  box-shadow: var(--shadow-device);
+}
+.desktop img {
+  width: 100%;
+  height: auto;
+}
+.bezel {
+  padding: var(--spacing-landing-phone-bezel-padding);
+  border-radius: var(--radius-phone-bezel);
+  background: var(--color-ink);
+  box-shadow: var(--shadow-device-phone);
+}
+.bezel img {
+  width: var(--spacing-landing-device-phone-width);
+  height: var(--spacing-landing-device-phone-height);
+  border-radius: var(--radius-phone-screen);
+  object-fit: cover;
+  object-position: top;
+}
+figcaption {
+  margin-top: var(--spacing-14);
+  font-size: var(--text-ui);
+  color: var(--color-light-text-secondary);
+  text-align: center;
+}
+:host(.phones-only) .desktop {
+  display: none;
+}

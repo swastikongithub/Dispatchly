@@ -65,6 +65,7 @@ All messages go from the server to the client.
 | `stats:changed`   | `dispatch`, `public` | `LiveStats`, `at`          | When any number changes. Checked every 2 s.                                                                                                |
 | `order:changed`   | `dispatch`           | `OrderSummary`, `at`       | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
 | `order:changed`   | `order:{code}`       | `OrderDetails`, `at`       | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
+| `order:placed`    | `public`             | `code`, `at`               | When an order is placed: its code (a string) and nothing else about it.                                                                    |
 | `rider:position`  | `order:{code}`       | `RiderPosition`            | Every 2 s while the order has a rider.                                                                                                     |
 | `eta:changed`     | `order:{code}`       | `EtaChanged`               | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
 | `task:assigned`   | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider gets a new order, by assignment or reassignment.                                                                            |
@@ -75,7 +76,7 @@ All messages go from the server to the client.
 
 `OrderSummary`, `OrderDetails`, `RiderTaskView`, `LiveStats`, `SupportMessageView` and `SupportChat` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`, `GET /orders/{code}/support` or `GET /orders/{code}/support/rider`, `GET /support`). The OpenAPI document has their schemas.
 
-The `public` group never gets names, phone numbers, order codes or order details: it gets positions, statuses and the city's aggregate numbers.
+The `public` group never gets names, phone numbers, addresses or order details: it gets positions, statuses, the city's aggregate numbers and the codes of new orders.
 
 ## Payloads
 
@@ -153,7 +154,7 @@ A client starts from a snapshot and then applies messages on top of it. Snapshot
 | Method | Path                    | Who        | Returns                                                                                               |
 | ------ | ----------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
 | GET    | `/api/v1/live/snapshot` | dispatcher | `{ at, riders: LiveRider[], orders: OrderSummary[], stats: LiveStats, restaurants: RestaurantPin[] }` |
-| GET    | `/api/v1/live/public`   | anyone     | `{ at, riders: RiderPoint[], stats: LiveStats }`                                                      |
+| GET    | `/api/v1/live/public`   | anyone     | `{ at, riders: RiderPoint[], stats: LiveStats, demoOrder: string \| null }`                           |
 
 - `GET /live/snapshot` returns:
   - every rider on shift, each with name, vehicle, plate, phone, status and `deliveriesToday` (since midnight in Delhi), plus `orderCode` when the rider is on an order
@@ -161,7 +162,9 @@ A client starts from a snapshot and then applies messages on top of it. Snapshot
   - the same stats as `GET /stats/live`
   - every restaurant (`id`, `name`, `area`, `location`), for the map's restaurant pins
 - Riders who come on shift after the snapshot appear in `riders:batch` with a position and status only. Fetch the snapshot again to get their names.
-- `GET /live/public` returns what the landing page needs: positions as `RiderPoint` arrays, and the stats.
+- `GET /live/public` returns what the landing page needs: positions as `RiderPoint` arrays, the stats, and `demoOrder`.
+  - `demoOrder` is the code of the demo customer's order furthest along (on the way before picked up before assigned before searching), or `null` when they have none on the go. The simulator places one for them every few minutes (`Simulator:DemoCustomerOrderEvery`), so there's nearly always one.
+  - The landing page follows it as the demo customer: `POST /auth/demo` with `Customer`, then `GET /orders/{code}` and `JoinOrder`, as the tracking page does. When it's delivered or cancelled, it fetches `GET /live/public` again for the next one.
 - The other screens start from their own REST call:
   - the customer's tracking page: `GET /orders/{code}`
   - the rider app: `GET /rider/task`

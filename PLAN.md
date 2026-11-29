@@ -534,6 +534,11 @@ These come from reviewing the approved mockups. Fix them as described. Nothing e
    - **Call and Message work:** the customer gets their rider's phone number. The demo numbers are made up (`+91 00000 …`) and reach no one. No number masking for now.
    - **Message** opens the phone's SMS app (`sms:`) until in-app chat is built. **Chat is a later addition**, not part of W5.
    - **Get help** (top right) opens a panel with the rider's and the restaurant's numbers, each with Call. **Details ›** expands the order's items and where it's going.
+8. **Approved during W7 (2026-11-29), for the landing page (§5.5):**
+   - **Hero headline line height:** `type.heroDisplay.lineHeight` is 1.02 (the mockup has 0.98), so the "y" of "Every" clears the line below it.
+   - **How it works:** wide, the section holds still while the ride plays, about half a screen of scrolling a step. Over Placed, the customer's phone drops a pin and the order flies to the café; over Assigned, search rings spread from the café to the nearest free rider. A line beside the title says what follows.
+   - **Section headings:** Screens has a line on the three views and a link to each; Tech specs has a line tying the stack to the live map at the top.
+   - **Stats and assignment:** the stats and their note (with the live dot) are centred; the assignment map matches its column's height, with its toast centred at the bottom.
 
 ---
 

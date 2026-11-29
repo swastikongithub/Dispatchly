@@ -74,7 +74,7 @@ public sealed class LiveSnapshotTests(PostgisServer postgis)
     }
 
     [Fact]
-    public async Task The_landing_page_snapshot_has_positions_and_numbers_but_no_names_or_orders()
+    public async Task The_landing_page_snapshot_has_positions_numbers_and_the_demo_order_but_no_names()
     {
         await using var app = await TestApp.StartAsync(postgis, Seed.DemoCity);
         var visitor = app.Client();
@@ -84,15 +84,17 @@ public sealed class LiveSnapshotTests(PostgisServer postgis)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(body);
-        Assert.Equal(["at", "riders", "stats"], json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["at", "riders", "stats", "demoOrder"], json.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.All(json.RootElement.GetProperty("riders").EnumerateArray(), point =>
         {
             Assert.Equal(JsonValueKind.Array, point.ValueKind);
             Assert.Equal(5, point.GetArrayLength());
         });
         Assert.DoesNotContain("Aman", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("DL-48", body, StringComparison.Ordinal);
         Assert.DoesNotContain("+91", body, StringComparison.Ordinal);
+        // The one order it names is the demo customer's, Priya's DL-4817 on its way to her.
+        Assert.Equal("DL-4817", json.RootElement.GetProperty("demoOrder").GetString());
+        Assert.Single(body.Split("DL-48").Skip(1));
 
         var snapshot = JsonSerializer.Deserialize<PublicSnapshot>(body, Http.Json)!;
         var dashboard = await app.Dispatcher().GetJsonAsync<LiveSnapshot>("/api/v1/live/snapshot");
@@ -104,6 +106,21 @@ public sealed class LiveSnapshotTests(PostgisServer postgis)
         Assert.Equal((int)Math.Round(aman.Bearing) % 360, point.Bearing);
         Assert.Equal(aman.Status, point.Status);
         Assert.Equal(dashboard.Stats, snapshot.Stats);
+
+        // A newer order of hers that's still at the restaurant doesn't take its place: the one
+        // furthest along does, so the landing page shows a rider on the move.
+        var restaurant = await app.QueryAsync(db => db.Restaurants.OrderBy(r => r.Id).FirstAsync(Ct));
+        var drop = restaurant.Location.Move(180, 2_000);
+        var request = new PlaceOrderRequest(
+            restaurant.Id,
+            [new PlaceOrderLine(restaurant.Menu[0].Id, 1)],
+            new DropRequest(drop.Lat, drop.Lng, "B-14, Lajpat Nagar II", "Lajpat Nagar II", "Home"),
+            PaymentMethod.Online);
+        var newer = await (await app.Customer(await app.DemoCustomerIdAsync()).PostJsonAsync("/api/v1/orders", request))
+            .ReadAsync<OrderDetails>(HttpStatusCode.Created);
+        Assert.NotEqual(OrderStatus.InTransit, newer.Status);
+        var after = await visitor.GetJsonAsync<PublicSnapshot>("/api/v1/live/public");
+        Assert.Equal("DL-4817", after.DemoOrder);
     }
 
     [Fact]

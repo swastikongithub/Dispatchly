@@ -1,0 +1,98 @@
+<header class="header">
+  <a class="brand" href="#top">
+    <ui-wordmark size="landing-header" />
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#assign">Assignment</a>
+    <a href="#views">Screens</a>
+    <a href="#specs">Tech specs</a>
+    <a [href]="links.github">GitHub</a>
+  </nav>
+  <a uiButton="contrast" class="open" routerLink="/dispatch">Open dashboard</a>
+</header>
+
+<main>
+  <section id="top" class="hero" aria-labelledby="hero-title">
+    <p class="pill rise">
+      <span class="dot" aria-hidden="true"></span>Live · a simulated city, central Delhi
+    </p>
+    <h1 id="hero-title" class="title">
+      <span class="line rise">Every order.</span>
+      <span class="line rise">Every rider.</span>
+      <span class="line rise accent">Live.</span>
+    </h1>
+    <p class="lead rise">
+      Dispatchly sends each order to the nearest free rider and follows it to the door, in real
+      time.
+    </p>
+    <div #actions class="actions rise">
+      <a uiButton="primary" routerLink="/dispatch">Open live dashboard</a>
+      <a uiButton="outline" [routerLink]="demoLink()">
+        Track a demo order<svg lucideArrowRight aria-hidden="true"></svg>
+      </a>
+    </div>
+    <app-hero-map class="frame" />
+  </section>
+
+  <section class="numbers" aria-label="Live numbers">
+    <div #strip class="stats">
+      @let values = stats();
+      <ui-stat
+        variant="landing"
+        label="Riders online"
+        [value]="values?.[0] ?? ''"
+        [loading]="!values"
+      />
+      <ui-stat
+        variant="landing"
+        label="Orders on the move"
+        [value]="values?.[1] ?? ''"
+        [loading]="!values"
+      />
+      <ui-stat
+        variant="landing"
+        label="Average delivery"
+        [value]="values?.[2] ?? ''"
+        [loading]="!values"
+      />
+      <ui-stat
+        variant="landing"
+        label="Delivered today"
+        [value]="values?.[3] ?? ''"
+        [loading]="!values"
+      />
+    </div>
+    <p class="note">
+      <span class="dot" aria-hidden="true"></span>
+      @if (store.source() === 'recording') {
+        Numbers from a recorded minute of the city simulation.
+      } @else {
+        Numbers from the running city simulation, refreshed every 2 seconds.
+      }
+    </p>
+  </section>
+
+  <app-how-it-works />
+  <app-assign-section />
+  <app-device-frames />
+  <app-landing-specs />
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <p class="credit">
+      <ui-wordmark size="landing-footer" [markOnly]="true" />
+      A portfolio project by Swastik Singh. Riders, restaurants and orders are simulated.
+    </p>
+    <nav class="footer-nav" aria-label="Footer">
+      <a [href]="links.github">GitHub</a>
+      @if (links.linkedin) {
+        <a [href]="links.linkedin">LinkedIn</a>
+      }
+      @if (links.portfolio) {
+        <a [href]="links.portfolio">Portfolio</a>
+      }
+    </nav>
+  </div>
+</footer>

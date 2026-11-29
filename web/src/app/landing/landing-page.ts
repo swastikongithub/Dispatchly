@@ -1,0 +1,123 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LucideArrowRight } from '@lucide/angular';
+import { TrackingStore } from '../tracking/tracking-store';
+import { Button, Stat, Wordmark } from '../ui';
+import { prefersReducedMotion } from '../ui/motion';
+import { AssignSection } from './assign-section';
+import { DeviceFrames } from './device-frames';
+import { HeroMap } from './hero-map';
+import { HowItWorks } from './how-it-works';
+import { LandingLayout } from './landing-layout';
+import { averageDelivery, countOf, zeroed } from './landing-flow';
+import { LINKS } from './landing-links';
+import { LandingMotion } from './landing-motion';
+import { LandingSpecs } from './landing-specs';
+import { LandingStore } from './landing-store';
+
+/**
+ * The landing page `/` (PLAN.md §5.1, design `landing.png`): the pitch, the running city on a
+ * live map, its numbers, then how it works, the assignment, the three screens and the specs.
+ * Open to anyone: it follows the city as the demo customer, without asking anyone to sign in.
+ */
+@Component({
+  selector: 'app-landing-page',
+  imports: [
+    AssignSection,
+    DeviceFrames,
+    Button,
+    HeroMap,
+    HowItWorks,
+    LandingSpecs,
+    LucideArrowRight,
+    RouterLink,
+    Stat,
+    Wordmark,
+  ],
+  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion],
+  templateUrl: './landing-page.html',
+  styleUrl: './landing-page.css',
+  host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
+})
+export class LandingPage {
+  protected readonly store = inject(LandingStore);
+  protected readonly layout = inject(LandingLayout);
+  protected readonly links = LINKS;
+
+  /** Until the strip scrolls into view, every digit reads 0, then each rolls up to its value. */
+  private readonly counted = signal(prefersReducedMotion());
+  private readonly statsStrip = viewChild.required<ElementRef<HTMLElement>>('strip');
+  private readonly actions = viewChild.required<ElementRef<HTMLElement>>('actions');
+
+  protected readonly stats = computed(() => {
+    const stats = this.store.stats();
+    if (!stats) return null;
+    const values = [
+      countOf(stats.ridersOnline),
+      countOf(stats.activeOrders),
+      averageDelivery(stats.averageDeliveryMinutes),
+      countOf(stats.deliveredToday),
+    ];
+    return this.counted() ? values : values.map(zeroed);
+  });
+
+  /** The demo customer's order on its way, or a new one to place when there's none. */
+  protected readonly demoLink = computed(() => {
+    const order = this.store.tracking.order();
+    return order ? ['/track', order.code] : ['/order'];
+  });
+
+  constructor() {
+    const motion = inject(LandingMotion);
+    const host: HTMLElement = inject(ElementRef).nativeElement;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      // A finished entrance is dropped: the pitch is then painted at rest, which is when the
+      // browser counts it as drawn (its fade runs off the main thread, out of sight of LCP).
+      host.addEventListener('animationend', ({ target }) => {
+        if (target instanceof HTMLElement) target.classList.remove('rise');
+      });
+      // The city (its data, then the map) and the scroll scenes start once the pitch has risen
+      // in: on a slow phone their work would otherwise hold back the headline.
+      void entered(this.actions().nativeElement).then(() => {
+        if (destroyRef.destroyed) return;
+        this.store.start();
+        motion.start();
+      });
+      void motion.reveal(host);
+      if (this.counted()) return;
+      const seen = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry!.isIntersecting) return;
+          this.counted.set(true);
+          seen.disconnect();
+        },
+        { threshold: 0.5 },
+      );
+      seen.observe(this.statsStrip().nativeElement);
+      destroyRef.onDestroy(() => seen.disconnect());
+    });
+  }
+}
+
+/** Once `el`'s entrance has finished; at once if it has none. */
+function entered(el: HTMLElement): Promise<void> {
+  if (!el.getAnimations().length) return Promise.resolve();
+  return new Promise((resolve) => {
+    const end = (event: AnimationEvent) => {
+      if (event.target !== el) return;
+      el.removeEventListener('animationend', end);
+      resolve();
+    };
+    el.addEventListener('animationend', end);
+  });
+}

@@ -288,5 +288,13 @@ public sealed record LiveRider(
     /// <summary>Deliveries completed since midnight in Delhi.</summary>
     int DeliveriesToday);
 
-/// <summary>The landing page's live city: <c>GET /live/public</c>. No names, no orders.</summary>
-public sealed record PublicSnapshot(DateTimeOffset At, IReadOnlyList<RiderPoint> Riders, LiveStats Stats);
+/// <summary>
+/// The landing page's live city: <c>GET /live/public</c>. No names, no addresses. The one order it
+/// names is the demo customer's, the one "Track a demo order" opens.
+/// </summary>
+public sealed record PublicSnapshot(
+    DateTimeOffset At,
+    IReadOnlyList<RiderPoint> Riders,
+    LiveStats Stats,
+    /// <summary>The demo customer's order furthest along, if they have one on the go.</summary>
+    string? DemoOrder);

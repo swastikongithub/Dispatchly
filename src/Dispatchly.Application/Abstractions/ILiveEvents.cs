@@ -10,7 +10,10 @@ namespace Dispatchly.Application.Abstractions;
 /// </summary>
 public interface ILiveEvents
 {
-    /// <summary>The order changed: placed, searching wider, picked up, on the way, delivered…</summary>
+    /// <summary>The order was just placed: as <see cref="OrderChangedAsync"/>, and its code to the public group.</summary>
+    Task OrderPlacedAsync(Order order, CancellationToken ct);
+
+    /// <summary>The order changed: searching wider, picked up, on the way, delivered…</summary>
     Task OrderChangedAsync(Order order, CancellationToken ct);
 
     /// <summary>The order went to a rider, taken from <paramref name="previousRiderId"/> on a reassignment.</summary>

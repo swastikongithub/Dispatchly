@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, computed, input } from '@angular/core';
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -42,7 +42,10 @@ export class Progress {
   protected readonly percent = computed(() => Math.round(this.fraction() * 100));
 }
 
-/** Four-step progress from the tracking sheet: 4px gaps, the current step partly filled. */
+/**
+ * Four-step progress from the tracking sheet: 4px gaps, the current step partly filled.
+ * `compact` is the cards' version (landing): 5px bars, the step names for screen readers only.
+ */
 @Component({
   selector: 'ui-segmented-progress',
   template: `
@@ -62,6 +65,7 @@ export class Progress {
   host: {
     role: 'group',
     '[attr.aria-label]': 'label()',
+    '[class.compact]': 'compact()',
   },
   styles: `
     :host {
@@ -100,6 +104,18 @@ export class Progress {
       color: var(--ui-text-primary);
       font-weight: var(--font-weight-semibold);
     }
+    :host(.compact) .bar {
+      height: var(--spacing-progress-bar-card);
+    }
+    :host(.compact) .labels {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   `,
 })
 export class SegmentedProgress {
@@ -109,6 +125,8 @@ export class SegmentedProgress {
   /** How far through the current step, 0 to 1. */
   readonly partial = input(0);
   readonly label = input.required<string>();
+  readonly compact = input(false, { transform: booleanAttribute });
+
   protected fill(i: number): number {
     if (i < this.current()) return 1;
     if (i > this.current()) return 0;

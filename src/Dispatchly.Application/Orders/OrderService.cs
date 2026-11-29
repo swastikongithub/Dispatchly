@@ -48,7 +48,7 @@ public sealed class OrderService(
         var order = Order.Place(number, restaurant, customer, items, drop, request.Payment, deliveryCode, policy, clock.GetUtcNow());
         store.Add(order);
         await store.SaveChangesAsync(ct);
-        await live.OrderChangedAsync(order, ct);
+        await live.OrderPlacedAsync(order, ct);
 
         await assignment.TryAssignAsync(order.Id, ct);
         return await GetAsync(order.Code, new Viewer(Role.Customer, CustomerId: customerId), ct);

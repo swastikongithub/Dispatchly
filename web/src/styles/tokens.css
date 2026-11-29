@@ -118,7 +118,7 @@
   --font-weight-bold: 700;
   --tracking-hero-display: -0.04em;
   --text-hero-display: clamp(52px, 7.4vw, 104px);
-  --text-hero-display--line-height: 0.98;
+  --text-hero-display--line-height: 1.02;
   --text-hero-display--letter-spacing: -0.04em;
   --text-hero-display--font-weight: 700;
   --tracking-cta-display: -0.04em;
@@ -360,6 +360,8 @@
   --duration-reconnecting-after: 5000ms;
   --duration-camera-reframe-min: 5000ms;
   --duration-markers-dim-after: 10000ms;
+  --duration-fallback-loop: 60000ms;
+  --duration-ambient-drift: 60000ms;
   --scale-map-frame-enter: 0.96;
   --scale-press: 0.98;
 

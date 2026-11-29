@@ -116,7 +116,7 @@
   },
 
   "type": {
-    "heroDisplay":   { "family": "display", "size": "clamp(52px, 7.4vw, 104px)", "weight": 700, "lineHeight": 0.98, "tracking": "-0.04em" },
+    "heroDisplay":   { "family": "display", "size": "clamp(52px, 7.4vw, 104px)", "weight": 700, "lineHeight": 1.02, "tracking": "-0.04em" },
     "ctaDisplay":    { "family": "display", "size": "clamp(48px, 6vw, 88px)", "weight": 700, "lineHeight": 1.0, "tracking": "-0.04em" },
     "sectionTitle":  { "family": "display", "size": "clamp(40px, 4.6vw, 64px)", "weight": 700, "lineHeight": 1.02, "tracking": "-0.035em" },
     "etaHero":       { "family": "display", "size": "56px", "weight": 700, "lineHeight": 1.0, "tracking": "-0.035em" },
@@ -213,7 +213,8 @@
       "headlineStagger": "60ms", "bearing": "300ms", "successCheck": "300ms", "codeShake": "300ms", "digitRoll": "400ms",
       "progress": "600ms", "headlineReveal": "600ms", "holdToConfirm": "600ms", "maxExtrapolation": "1000ms", "rowHighlight": "1200ms", "skeletonPulse": "1200ms",
       "renderDelay": "2000ms", "needsRiderPulse": "2000ms", "deliveredFadeDelay": "3000ms", "toastDismiss": "4000ms",
-      "reconnectingAfter": "5000ms", "cameraReframeMin": "5000ms", "markersDimAfter": "10000ms" },
+      "reconnectingAfter": "5000ms", "cameraReframeMin": "5000ms", "markersDimAfter": "10000ms",
+      "fallbackLoop": "60000ms", "ambientDrift": "60000ms" },
     "scale": { "mapFrameEnter": 0.96, "press": 0.98 },
     "threshold": { "slideToConfirm": 0.85 },
     "frameRate": { "target": 60, "nonSelectedFallback": 30 },

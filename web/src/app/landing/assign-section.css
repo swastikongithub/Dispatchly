@@ -1,0 +1,197 @@
+:host {
+  display: block;
+}
+.assign {
+  background: var(--color-light-surface-alt);
+  color: var(--color-light-text-primary);
+  padding: var(--spacing-section-padding-y) var(--spacing-page-gutter);
+}
+/* Side by side while both fit their basis; the map wraps below the text on smaller screens. */
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--spacing-56);
+  max-width: var(--spacing-content-max-width);
+  margin: 0 auto;
+}
+.text {
+  flex: 1 1 var(--spacing-landing-assign-text-flex-basis);
+  min-width: 0;
+}
+p {
+  margin: 0;
+}
+.eyebrow {
+  font-size: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-orange-text-on-light);
+}
+.title {
+  margin: var(--spacing-12) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-section-title);
+  line-height: var(--text-section-title--line-height);
+  letter-spacing: var(--text-section-title--letter-spacing);
+  font-weight: var(--text-section-title--font-weight);
+}
+.lead {
+  margin-top: var(--spacing-20);
+  font-size: var(--text-body-large);
+  line-height: var(--text-body-large--line-height);
+  color: var(--color-light-text-secondary);
+}
+dl {
+  margin: var(--spacing-36) 0 0;
+}
+dl > div {
+  padding: var(--spacing-18) 0;
+  border-top: var(--border-width-hairline) solid var(--color-light-divider);
+}
+dl > div:last-child {
+  border-bottom: var(--border-width-hairline) solid var(--color-light-divider);
+}
+dt {
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+dd {
+  margin: var(--spacing-4) 0 0;
+  font-size: var(--text-body-small);
+  line-height: var(--text-body--line-height);
+  color: var(--color-light-text-secondary);
+}
+
+.frame {
+  position: relative;
+  flex: 1 1 var(--spacing-landing-assign-map-flex-basis);
+  min-width: 0;
+  /* As tall as the text beside it (§5.5), never shorter than the design's frame. */
+  min-height: var(--spacing-landing-assign-map-height);
+  border-radius: var(--radius-hero-card);
+  overflow: hidden;
+  border: var(--border-width-hairline) solid var(--color-light-border);
+  background: var(--color-map-light-land);
+  /* Clips the map's corners in Safari while it composites. */
+  isolation: isolate;
+}
+/* The map fades in once drawn, over the land colour it starts as. */
+.map {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+.map.ready {
+  opacity: 1;
+}
+/* The OpenStreetMap credit sits top right, clear of the toast. */
+.map ::ng-deep .maplibregl-ctrl-bottom-right {
+  top: 0;
+  bottom: auto;
+}
+
+.diagram {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rings {
+  fill: none;
+  stroke: var(--color-marker-light-search-rings);
+}
+.link {
+  stroke: var(--color-accent-orange-on-light);
+  stroke-linecap: round;
+}
+.busy circle,
+.free circle,
+.assigned circle,
+.restaurant rect {
+  stroke: var(--color-marker-light-pin-stroke);
+}
+.busy circle {
+  fill: var(--color-status-busy-on-light);
+}
+.free circle {
+  fill: var(--color-status-available-on-light);
+}
+.assigned circle {
+  fill: var(--color-accent-orange-on-light);
+}
+.assigned .halo {
+  stroke: none;
+}
+.restaurant rect {
+  fill: var(--color-ink);
+}
+.restaurant circle {
+  fill: var(--color-marker-light-pin-stroke);
+}
+.pills {
+  font-family: var(--font-text);
+  font-weight: var(--font-weight-semibold);
+  text-anchor: middle;
+}
+.pills rect {
+  fill: var(--color-marker-light-pill);
+  stroke: var(--color-marker-light-pill-border);
+}
+.pills text {
+  fill: var(--color-marker-light-pill-text);
+}
+.pills .chip rect {
+  fill: var(--color-marker-light-pill-ink);
+  stroke: none;
+}
+.pills .chip text {
+  fill: var(--color-marker-light-pill-ink-text);
+}
+
+/* Centred at the bottom, the same inset from the frame on every side it's near (§5.5). */
+.toast {
+  position: absolute;
+  left: var(--spacing-landing-assign-toast-inset);
+  right: var(--spacing-landing-assign-toast-inset);
+  bottom: var(--spacing-landing-assign-toast-inset);
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-10);
+  padding: var(--spacing-12) var(--spacing-14);
+  border-radius: var(--radius-item);
+  background: var(--color-light-surface);
+  box-shadow: var(--shadow-chip-light);
+  font-size: var(--text-ui);
+}
+.tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-28);
+  height: var(--spacing-28);
+  border-radius: var(--radius-circle);
+  background: var(--color-accent-orange-tint-light);
+  color: var(--color-accent-orange-text-on-light);
+}
+.tick svg {
+  width: var(--icon-size-16);
+  height: var(--icon-size-16);
+}
+strong {
+  font-weight: var(--font-weight-semibold);
+}
+.muted {
+  color: var(--color-light-text-secondary);
+}
+/* On a phone the details take their own line, rather than breaking mid-phrase. */
+:host(.compact) .muted {
+  display: block;
+}
+:host(.compact) .sep {
+  display: none;
+}

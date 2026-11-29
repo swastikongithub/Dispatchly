@@ -901,3 +901,165 @@ function pulse(map: MapLibreMap, inner: string, outer: string): () => void {
   });
   return () => cancelAnimationFrame(frame);
 }
+
+/** The landing hero's layers, removed and re-added when its frame changes size. */
+const LANDING_HERO_LAYERS = [
+  'hero-route',
+  'hero-restaurants',
+  'hero-drop',
+  'hero-riders',
+  'hero-riders-pointer',
+  'hero-focus-halo',
+  'hero-focus',
+  'hero-focus-pointer',
+];
+
+/**
+ * px per SVG unit on the landing hero: its frame is the content's width and 560 px tall (420 on
+ * small screens), and at every content width the design's "slice" is set by the height.
+ */
+export function landingHeroScale(frameHeight: number): number {
+  const [, height] = tokens.map.label.landingHero.viewBox.split('x').map(Number);
+  return frameHeight / height!;
+}
+
+/**
+ * The landing hero's live city, as design-tokens.json → marker.geometry.landingHero: riders
+ * (free in blue, on an order in orange with their heading), restaurants, and the demo order's
+ * rider highlighted with the rest of their route and the drop. Riders come in
+ * `dispatch-riders` (status: available | on-delivery, bearing), the highlighted one in
+ * `dispatch-focus`, its route in `dispatch-focus-route` and the restaurants and drop in
+ * `dispatch-places` (kind: restaurant | drop). Call again with the new scale when the frame
+ * changes size.
+ */
+export function addLandingHeroMarkers(map: MapLibreMap, s: number): void {
+  for (const id of [
+    'dispatch-places',
+    'dispatch-riders',
+    'dispatch-focus',
+    'dispatch-focus-route',
+  ]) {
+    if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: emptyCollection() });
+  }
+  for (const id of LANDING_HERO_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+  const g = geometry.landingHero;
+  const land = tokens.color.map.dark.land;
+  const ring = tokens.color.dark.textPrimaryLanding;
+  const drawPointer = (path: string) => (c: CanvasRenderingContext2D) => {
+    c.scale(s, s);
+    c.fillStyle = status.onDelivery;
+    c.fill(new Path2D(path));
+  };
+  image(
+    map,
+    'hero-pointer',
+    2 * pointerReach(g.onDelivery.pointer) * s,
+    drawPointer(g.onDelivery.pointer),
+  );
+  image(
+    map,
+    'hero-pointer-focus',
+    2 * pointerReach(g.highlighted.pointer) * s,
+    drawPointer(g.highlighted.pointer),
+  );
+  const r = g.restaurant;
+  image(map, 'hero-restaurant', (r.size + r.stroke) * s, (c) => {
+    roundedSquare(c, r.size * s, r.radius * s);
+    c.fillStyle = status.restaurantPin;
+    c.fill();
+    c.lineWidth = r.stroke * s;
+    c.strokeStyle = land;
+    c.stroke();
+  });
+  const onDelivery: ExpressionSpecification = ['==', ['get', 'status'], 'on-delivery'];
+  const layers: LayerSpecification[] = [
+    {
+      id: 'hero-route',
+      type: 'line',
+      source: 'dispatch-focus-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': accent.orange, 'line-width': g.route.width * s },
+    },
+    {
+      id: 'hero-restaurants',
+      type: 'symbol',
+      source: 'dispatch-places',
+      filter: kind('restaurant'),
+      layout: { 'icon-image': 'hero-restaurant', 'icon-allow-overlap': true },
+    },
+    {
+      id: 'hero-drop',
+      type: 'circle',
+      source: 'dispatch-places',
+      filter: kind('drop'),
+      paint: {
+        'circle-radius': g.drop.r * s,
+        'circle-color': land,
+        'circle-stroke-width': g.drop.stroke * s,
+        'circle-stroke-color': ring,
+      },
+    },
+    {
+      id: 'hero-riders',
+      type: 'circle',
+      source: 'dispatch-riders',
+      paint: {
+        'circle-radius': ['case', onDelivery, g.onDelivery.r * s, g.available.r * s],
+        'circle-color': ['case', onDelivery, status.onDelivery, status.available],
+        'circle-stroke-width': g.available.stroke * s,
+        'circle-stroke-color': land,
+        'circle-opacity': opacity,
+        'circle-stroke-opacity': opacity,
+      },
+    },
+    {
+      id: 'hero-riders-pointer',
+      type: 'symbol',
+      source: 'dispatch-riders',
+      filter: onDelivery,
+      layout: {
+        'icon-image': 'hero-pointer',
+        'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+      },
+      paint: { 'icon-opacity': opacity },
+    },
+    {
+      id: 'hero-focus-halo',
+      type: 'circle',
+      source: 'dispatch-focus',
+      paint: {
+        'circle-radius': g.highlighted.haloR * s,
+        'circle-color': accent.orange,
+        'circle-opacity': ['*', g.highlighted.haloOpacity, opacity],
+      },
+    },
+    {
+      id: 'hero-focus',
+      type: 'circle',
+      source: 'dispatch-focus',
+      paint: {
+        'circle-radius': g.highlighted.r * s,
+        'circle-color': accent.orange,
+        'circle-stroke-width': g.highlighted.stroke * s,
+        'circle-stroke-color': land,
+        'circle-opacity': opacity,
+        'circle-stroke-opacity': opacity,
+      },
+    },
+    {
+      id: 'hero-focus-pointer',
+      type: 'symbol',
+      source: 'dispatch-focus',
+      layout: {
+        'icon-image': 'hero-pointer-focus',
+        'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+      },
+      paint: { 'icon-opacity': opacity },
+    },
+  ];
+  for (const layer of layers) map.addLayer(layer);
+}

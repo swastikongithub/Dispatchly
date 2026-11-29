@@ -28,6 +28,12 @@ public sealed class SimulatorOptions
     /// </summary>
     public TimeSpan DemoRiderPatience { get; init; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// The demo customer places an order this often, so the landing page has one to follow and
+    /// "Track a demo order" opens it. Zero turns it off.
+    /// </summary>
+    public TimeSpan DemoCustomerOrderEvery { get; init; } = TimeSpan.FromMinutes(5);
+
     /// <summary>How many rider and order actions run at once.</summary>
     public int Parallelism { get; init; } = 8;
 }

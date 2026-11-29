@@ -34,6 +34,12 @@ public interface IDispatchReader
     /// <summary>The customer with their saved addresses.</summary>
     Task<Customer?> CustomerAsync(int id, CancellationToken ct);
 
+    /// <summary>
+    /// The code of the customer's active order furthest along (on the way before picked up before
+    /// assigned before searching), the newest among equals.
+    /// </summary>
+    Task<string?> FurthestActiveOrderAsync(int customerId, CancellationToken ct);
+
     /// <summary>The rider's active order with its restaurant and customer, if any.</summary>
     Task<Order?> RiderTaskAsync(int riderId, CancellationToken ct);
 

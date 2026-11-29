@@ -32,7 +32,7 @@ internal sealed record PlaceOrder(int CustomerId, PlaceOrderRequest Request) : S
 /// sometimes take a break. Some kitchens and some roads are slow, so "Running late" happens.
 /// The same seed and the same city give the same decisions.
 /// </summary>
-internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcOffset, int? demoRiderId)
+internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcOffset, int? demoRiderId, int? demoCustomerId = null)
 {
     public const double MinSpeedKmh = 18;
     public const double MaxSpeedKmh = 28;
@@ -79,6 +79,7 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     private readonly Random _random = new(options.RandomSeed);
     private readonly Dictionary<int, RiderPlan> _riders = [];
     private readonly Dictionary<string, Job> _jobs = [];
+    private DateTimeOffset? _nextDemoOrderAt;
 
     /// <summary>What happens in the city in the <paramref name="elapsed"/> since the last tick.</summary>
     public IReadOnlyList<SimAction> Tick(SimulationCity city, IReadOnlyList<SimulatedRider> riders, DateTimeOffset now, TimeSpan elapsed)
@@ -99,6 +100,10 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
             _jobs.Remove(code);
         }
         actions.AddRange(NewOrders(city, now, elapsed));
+        if (DemoOrder(city, now) is { } demoOrder)
+        {
+            actions.Add(demoOrder);
+        }
         return actions;
     }
 
@@ -239,7 +244,22 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         return orders;
     }
 
-    private PlaceOrder? NewOrder(SimulationCity city)
+    /// <summary>
+    /// The demo customer orders on the first tick and then every <see cref="SimulatorOptions.DemoCustomerOrderEvery"/>,
+    /// so the landing page nearly always has their order on the go to follow.
+    /// </summary>
+    private PlaceOrder? DemoOrder(SimulationCity city, DateTimeOffset now)
+    {
+        if (demoCustomerId is not { } customer || options.DemoCustomerOrderEvery <= TimeSpan.Zero
+            || city.Restaurants.Count == 0 || now < _nextDemoOrderAt)
+        {
+            return null;
+        }
+        _nextDemoOrderAt = now + options.DemoCustomerOrderEvery;
+        return NewOrder(city, customer);
+    }
+
+    private PlaceOrder? NewOrder(SimulationCity city, int? customerId = null)
     {
         var restaurant = city.Restaurants[_random.Next(city.Restaurants.Count)];
         if (restaurant.MenuItemIds.Count == 0)
@@ -275,7 +295,7 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
             _ => null,
         };
         var payment = _random.NextDouble() < OnlinePaymentShare ? PaymentMethod.Online : PaymentMethod.Cash;
-        var customer = city.CustomerIds[_random.Next(city.CustomerIds.Count)];
+        var customer = customerId ?? city.CustomerIds[_random.Next(city.CustomerIds.Count)];
         return new PlaceOrder(customer, new PlaceOrderRequest(restaurant.Id, lines, new DropRequest(drop.Lat, drop.Lng, address, area, label), payment));
     }
 

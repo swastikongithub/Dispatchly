@@ -1,0 +1,123 @@
+/* The hero's live map frame (design landing.png): 560 px tall, 420 at ≤ 768 px. */
+:host {
+  position: relative;
+  display: block;
+  height: var(--spacing-landing-hero-map-height);
+  border-radius: var(--radius-hero-card);
+  overflow: hidden;
+  border: var(--border-width-hairline) solid var(--color-dark-hairline);
+  background: var(--color-map-dark-land);
+  /* Clips the map's corners in Safari while it composites. */
+  isolation: isolate;
+  text-align: left;
+  --inset: var(--spacing-landing-hero-chip-inset);
+}
+:host(.compact) {
+  height: var(--spacing-landing-hero-map-height-compact);
+}
+.map {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+.map.ready {
+  opacity: 1;
+}
+/* The OpenStreetMap credit sits top right, clear of the tracking card. */
+.map ::ng-deep .maplibregl-ctrl-bottom-right {
+  top: 0;
+  bottom: auto;
+}
+p {
+  margin: 0;
+}
+.chip {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  background: var(--color-dark-map-chip);
+  border: var(--border-width-hairline) solid var(--color-dark-hairline);
+  color: var(--color-dark-text-primary-landing);
+}
+.riders {
+  top: var(--inset);
+  left: var(--inset);
+  border-radius: var(--radius-card-small);
+  padding: var(--spacing-14) var(--spacing-16);
+}
+.live {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-6);
+  font-size: var(--text-caption);
+  color: var(--color-dark-text-secondary-alt);
+}
+.dot {
+  width: var(--spacing-dot-chip);
+  height: var(--spacing-dot-chip);
+  border-radius: var(--radius-circle);
+  background: var(--color-accent-orange);
+}
+.count {
+  margin-top: var(--spacing-4);
+  font-family: var(--font-display);
+  font-size: var(--text-hero-chip-stat);
+  font-weight: var(--text-hero-chip-stat--font-weight);
+  letter-spacing: var(--text-hero-chip-stat--letter-spacing);
+  font-variant-numeric: tabular-nums;
+}
+.split {
+  margin-top: var(--spacing-2);
+  font-size: var(--text-meta);
+  color: var(--color-dark-text-secondary-alt);
+}
+.toast {
+  left: var(--inset);
+  bottom: var(--inset);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-10);
+  border-radius: var(--radius-item);
+  padding: var(--spacing-10) var(--spacing-14);
+  font-size: var(--text-ui);
+}
+.toast strong {
+  font-weight: var(--font-weight-semibold);
+}
+.muted {
+  color: var(--color-dark-text-secondary-alt);
+}
+.ring {
+  flex: none;
+  width: var(--spacing-dot-live);
+  height: var(--spacing-dot-live);
+  border-radius: var(--radius-circle);
+  background: var(--color-accent-orange);
+  box-shadow: var(--shadow-live-ring-strong);
+}
+.card {
+  position: absolute;
+  z-index: 1;
+  right: var(--inset);
+  bottom: var(--inset);
+  /* Narrower than the design's 290 px only where the frame is. */
+  max-width: calc(100% - var(--inset) * 2);
+}
+.toast-in {
+  animation: toast-in var(--duration-base) var(--ease-enter);
+}
+.toast-out {
+  animation: toast-out var(--duration-base) var(--ease-exit) forwards;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-12));
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+  }
+}
