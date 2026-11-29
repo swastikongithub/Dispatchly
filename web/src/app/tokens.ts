@@ -433,6 +433,7 @@ export const tokens = {
       toastDismiss: '4000ms',
       reconnectingAfter: '5000ms',
       cameraReframeMin: '5000ms',
+      tourStep: '6000ms',
       markersDimAfter: '10000ms',
       fallbackLoop: '60000ms',
       ambientDrift: '60000ms',
