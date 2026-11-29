@@ -434,6 +434,8 @@ export const tokens = {
       reconnectingAfter: '5000ms',
       cameraReframeMin: '5000ms',
       markersDimAfter: '10000ms',
+      fallbackLoop: '60000ms',
+      ambientDrift: '60000ms',
     },
     scale: {
       mapFrameEnter: 0.96,
