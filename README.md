@@ -104,18 +104,20 @@ same use cases as the apps:
 - Some kitchens and some roads are slow, so orders do run late.
 
 The demo rider (Neha Gupta) rides by herself but waits for the visitor to slide "Picked up" and
-"Delivered". If nobody does, she slides after `DemoRiderPatience`.
+"Delivered". If nobody does, she slides after `DemoRiderPatience`. The demo customer (Priya Nair)
+orders every few minutes, so the landing page always has an order of hers to follow.
 
-| Setting                       | Default    | What                                                                                             |
-| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------ |
-| `Simulator:Enabled`           | `true`     | Run it. On one API instance only: each would add its own orders                                  |
-| `Simulator:SpeedMultiplier`   | `1`        | Riders move this many times faster, and its own waits are shorter. Kitchens keep their prep time |
-| `Simulator:OrdersPerMinute`   | `1.5`      | New orders a minute across the city, before the time-of-day curve                                |
-| `Simulator:RandomSeed`        | `4817`     | The same seed gives the same speeds, delays and orders                                           |
-| `Simulator:DemoRiderPatience` | `00:02:00` | How long the demo rider waits for the visitor at the café and the door                           |
-| `Simulator:TickInterval`      | `00:00:02` | How often it moves the city                                                                      |
-| `Live:BatchInterval`          | `00:00:02` | How often the hub sends positions                                                                |
-| `Workers:LiveBroadcast`       | `true`     | Send positions, ETAs and stats on that tick                                                      |
+| Setting                            | Default    | What                                                                                             |
+| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| `Simulator:Enabled`                | `true`     | Run it. On one API instance only: each would add its own orders                                  |
+| `Simulator:SpeedMultiplier`        | `1`        | Riders move this many times faster, and its own waits are shorter. Kitchens keep their prep time |
+| `Simulator:OrdersPerMinute`        | `1.5`      | New orders a minute across the city, before the time-of-day curve                                |
+| `Simulator:RandomSeed`             | `4817`     | The same seed gives the same speeds, delays and orders                                           |
+| `Simulator:DemoRiderPatience`      | `00:02:00` | How long the demo rider waits for the visitor at the café and the door                           |
+| `Simulator:DemoCustomerOrderEvery` | `00:05:00` | How often the demo customer orders, for the landing page. `00:00:00` turns it off                |
+| `Simulator:TickInterval`           | `00:00:02` | How often it moves the city                                                                      |
+| `Live:BatchInterval`               | `00:00:02` | How often the hub sends positions                                                                |
+| `Workers:LiveBroadcast`            | `true`     | Send positions, ETAs and stats on that tick                                                      |
 
 Set them in `appsettings.Development.json`, with user-secrets, or as environment variables
 (`Simulator__SpeedMultiplier=10`). The simulator never writes to the database itself, so orders

@@ -8,7 +8,7 @@ namespace Dispatchly.Application.Live;
 /// The snapshots clients start from, and come back to after a reconnect (PLAN.md §3.6). Each one's
 /// <c>At</c> is taken before reading, so any change it misses comes in a message newer than it.
 /// </summary>
-public sealed class LiveQueries(IDispatchReader reader, StatsQueries stats, DispatchPolicy policy, TimeProvider clock)
+public sealed class LiveQueries(IDispatchReader reader, StatsQueries stats, IDemoAccounts demo, DispatchPolicy policy, TimeProvider clock)
 {
     /// <summary><c>GET /live/snapshot</c>: the dashboard's riders, order queue and stats.</summary>
     public async Task<LiveSnapshot> SnapshotAsync(CancellationToken ct)
@@ -30,12 +30,17 @@ public sealed class LiveQueries(IDispatchReader reader, StatsQueries stats, Disp
             [.. restaurants.Select(r => r.ToPin())]);
     }
 
-    /// <summary><c>GET /live/public</c>: rider positions and stats for the landing page. No names, no orders.</summary>
+    /// <summary>
+    /// <c>GET /live/public</c>: rider positions and stats for the landing page, and the demo
+    /// customer's order to follow. No names, no addresses.
+    /// </summary>
     public async Task<PublicSnapshot> PublicAsync(CancellationToken ct)
     {
         var at = clock.GetUtcNow();
         var riders = await reader.OnShiftRidersAsync(ct);
         var live = await stats.LiveAsync(ct);
-        return new PublicSnapshot(at, [.. riders.Select(r => r.ToPoint())], live);
+        var customer = await demo.CustomerAsync(ct);
+        var demoOrder = customer is null ? null : await reader.FurthestActiveOrderAsync(customer.Id, ct);
+        return new PublicSnapshot(at, [.. riders.Select(r => r.ToPoint())], live, demoOrder);
     }
 }

@@ -1311,6 +1311,7 @@ export interface components {
             at: string;
             riders: (number | string)[][];
             stats: components["schemas"]["LiveStats"];
+            demoOrder: null | string;
         };
         RateOrderRequest: {
             /** Format: int32 */

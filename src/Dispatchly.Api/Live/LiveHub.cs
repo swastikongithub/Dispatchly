@@ -93,6 +93,9 @@ internal sealed class SafeLiveEvents(LivePublisher publisher, ILogger<SafeLiveEv
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    public Task OrderPlacedAsync(Order order, CancellationToken ct) =>
+        PublishAsync(order.Code, token => publisher.OrderPlacedAsync(order, token));
+
     public Task OrderChangedAsync(Order order, CancellationToken ct) =>
         PublishAsync(order.Code, token => publisher.OrderChangedAsync(order, token));
 

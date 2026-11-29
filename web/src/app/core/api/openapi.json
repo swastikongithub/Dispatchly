@@ -1781,7 +1781,8 @@
         "required": [
           "at",
           "riders",
-          "stats"
+          "stats",
+          "demoOrder"
         ],
         "type": "object",
         "properties": {
@@ -1810,6 +1811,12 @@
           },
           "stats": {
             "$ref": "#/components/schemas/LiveStats"
+          },
+          "demoOrder": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

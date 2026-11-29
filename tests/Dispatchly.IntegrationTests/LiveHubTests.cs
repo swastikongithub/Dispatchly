@@ -281,7 +281,13 @@ public sealed class LiveHubTests(PostgisServer postgis)
         Assert.Equal(0, after.RunningLate);
         Assert.NotNull(after.AverageDeliveryMinutes);
 
-        // Visitors never get orders or anyone's position.
+        // Visitors get only each new order's code, for the landing page's "New order" toast…
+        var news = visitor.Received(LiveMessages.OrderPlaced);
+        Assert.Equal([placed.Code, other.Code], news.Select(m => m.Arguments[0].GetString()));
+        Assert.All(news, m => Assert.Equal(JsonValueKind.String, m.Arguments[0].ValueKind));
+        Assert.Empty(dispatch.Received(LiveMessages.OrderPlaced));
+        Assert.Empty(customer.Received(LiveMessages.OrderPlaced));
+        // …and never the orders themselves or anyone's position.
         Assert.Empty(visitor.Received(LiveMessages.OrderChanged));
         Assert.Empty(visitor.Received(LiveMessages.RiderPosition));
         Assert.Empty(visitor.Received(LiveMessages.EtaChanged));

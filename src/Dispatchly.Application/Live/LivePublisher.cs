@@ -14,6 +14,15 @@ namespace Dispatchly.Application.Live;
 /// </summary>
 public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetNames streets, DispatchPolicy policy, TimeProvider clock) : ILiveEvents
 {
+    public async Task OrderPlacedAsync(Order order, CancellationToken ct)
+    {
+        var at = clock.GetUtcNow();
+        if (await SendOrderAsync(order.Code, at, ct) is not null)
+        {
+            await hub.SendAsync(LiveGroups.Public, LiveMessages.OrderPlaced, [order.Code, at], ct);
+        }
+    }
+
     public async Task OrderChangedAsync(Order order, CancellationToken ct)
     {
         var at = clock.GetUtcNow();

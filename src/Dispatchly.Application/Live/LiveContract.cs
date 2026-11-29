@@ -14,7 +14,7 @@ public static class LiveGroups
     /// <summary>Dispatchers: the whole city.</summary>
     public const string Dispatch = "dispatch";
 
-    /// <summary>Anyone, e.g. the landing page: rider positions and stats, no names or orders.</summary>
+    /// <summary>Anyone, e.g. the landing page: rider positions, stats and new order codes. No names or addresses.</summary>
     public const string Public = "public";
 
     /// <summary>The customer who placed the order.</summary>
@@ -35,6 +35,9 @@ public static class LiveMessages
 
     /// <summary>dispatch: (<see cref="OrderSummary"/>, at). order:{code}: (<see cref="OrderDetails"/>, at).</summary>
     public const string OrderChanged = "order:changed";
+
+    /// <summary>public. (code, at) when an order is placed: the code only, nothing else about it.</summary>
+    public const string OrderPlaced = "order:placed";
 
     /// <summary>order:{code}. <see cref="Application.RiderPosition"/> every tick while a rider has the order.</summary>
     public const string RiderPosition = "rider:position";
