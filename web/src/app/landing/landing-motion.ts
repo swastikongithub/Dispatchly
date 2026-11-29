@@ -13,6 +13,8 @@ export interface Gsaps {
 const ENTER = tokens.motion.easing.enter.replace(/^cubic-bezier\(|\)$/g, '');
 export const REVEAL_S = ms(tokens.motion.duration.headlineReveal) / 1000;
 export const STAGGER_S = ms(tokens.motion.duration.headlineStagger) / 1000;
+/** A scrubbed scene trails the scroll by this much, so it glides rather than ticks. */
+export const SCRUB_S = ms(tokens.motion.duration.progress) / 1000;
 
 /**
  * The landing page's scroll motion (PLAN.md §5.1): GSAP and ScrollTrigger, loaded once the page

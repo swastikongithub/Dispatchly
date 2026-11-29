@@ -14,6 +14,7 @@ import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { AssignSection } from './assign-section';
+import { DeviceFrames } from './device-frames';
 import { HeroMap } from './hero-map';
 import { HowItWorks } from './how-it-works';
 import { LandingLayout } from './landing-layout';
@@ -32,6 +33,7 @@ import { LandingStore } from './landing-store';
   selector: 'app-landing-page',
   imports: [
     AssignSection,
+    DeviceFrames,
     Button,
     HeroMap,
     HowItWorks,

@@ -10,13 +10,10 @@ import { LucideArrowRight } from '@lucide/angular';
 import { tokens } from '../tokens';
 import { STEPS } from '../tracking/tracking-flow';
 import { SegmentedProgress } from '../ui';
-import { ms } from '../ui/motion';
 import { LandingLayout } from './landing-layout';
-import { LandingMotion, REVEAL_S, STAGGER_S } from './landing-motion';
+import { LandingMotion, REVEAL_S, SCRUB_S, STAGGER_S } from './landing-motion';
 import { RideScene } from './ride-scene';
 
-/** The scrubbed ride trails the scroll by this much, so it glides rather than ticks. */
-const SCRUB_S = ms(tokens.motion.duration.progress) / 1000;
 const BEATS = 4;
 
 /**
