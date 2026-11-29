@@ -17,14 +17,21 @@ import {
   LucideLayoutDashboard,
   LucideShoppingBag,
 } from '@lucide/angular';
+import { problemOf } from '../core/api/api-client';
+import { AuthSession, destinationFor, type Role, type Session } from '../core/auth/auth-session';
+import { provideDemoCustomer } from '../core/auth/demo-customer';
 import { LandingLayout } from '../landing/landing-layout';
 import { LandingStore } from '../landing/landing-store';
 import { tokens } from '../tokens';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Segmented, Wordmark, type SegmentOption } from '../ui';
 import { entered } from '../ui/motion';
-import { MIN_PASSWORD, validate, type AuthForm, type AuthMode } from './auth-form';
+import { MIN_PASSWORD, serverError, validate, type AuthForm, type AuthMode } from './auth-form';
 import { AuthTour } from './auth-tour';
+import { GooglePopup } from './google-popup';
+
+/** What's signing in: the form, Google, or one of the demo roles. */
+type Busy = 'form' | 'google' | Role;
 
 /**
  * Sign in and sign up, `/signin` and `/signup` (§5.5): the form beside the running city, the
@@ -46,7 +53,7 @@ import { AuthTour } from './auth-tour';
     Segmented,
     Wordmark,
   ],
-  providers: [LandingStore, TrackingStore, LandingLayout],
+  providers: [LandingStore, TrackingStore, LandingLayout, ...provideDemoCustomer()],
   templateUrl: './auth-page.html',
   styleUrls: ['./auth-page.css', './auth-fields.css'],
   host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
@@ -54,11 +61,15 @@ import { AuthTour } from './auth-tour';
 export class AuthPage {
   /** From the URL: one route serves both, so the map carries on when switching. */
   readonly mode = input<AuthMode>('signin');
+  /** The page that sent the visitor here, to go back to once signed in. */
+  readonly next = input<string>();
 
   protected readonly layout = inject(LandingLayout);
   /** ≤ 1280 px the tour's steps go two by two. */
   protected readonly twoUp = signal(false);
   private readonly router = inject(Router);
+  private readonly session = inject(AuthSession);
+  private readonly googlePopup = new GooglePopup();
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   protected readonly tabs: SegmentOption[] = [
@@ -75,7 +86,9 @@ export class AuthPage {
   protected readonly shown = signal(false);
   /** Set by the first submit: from then on each field says what's wrong with it as it's typed. */
   protected readonly tried = signal(false);
-  protected readonly busy = signal(false);
+  protected readonly busy = signal<Busy | null>(null);
+  /** Google sign-in isn't set up on this server, so there's no button for it. */
+  protected readonly googleOff = signal(false);
   /** Why the server said no. */
   protected readonly error = signal<string | null>(null);
 
@@ -96,6 +109,11 @@ export class AuthPage {
       this.host.addEventListener('animationend', ({ target }) => {
         if (target instanceof HTMLElement) target.classList.remove('rise');
       });
+      void this.session.googleClientId().then(
+        (clientId) => (clientId ? this.googlePopup.prepare(clientId) : this.googleOff.set(true)),
+        // Unreachable for now: the button stays, and says so if it's pressed.
+        () => undefined,
+      );
       // The city starts once the form has risen in, so it never holds the form back.
       const last = this.host.querySelector<HTMLElement>('.demo');
       void (last ? entered(last) : Promise.resolve()).then(() => {
@@ -112,6 +130,7 @@ export class AuthPage {
 
   protected submit(event: Event): void {
     event.preventDefault();
+    if (this.busy()) return;
     this.tried.set(true);
     this.error.set(null);
     const errors = validate(this.mode(), this.form());
@@ -120,7 +139,51 @@ export class AuthPage {
       this.host.querySelector<HTMLInputElement>(`#auth-${first}`)?.focus();
       return;
     }
-    // Accounts (§5.5, awaiting approval): POST /auth/login or /auth/register goes here.
+    const form = this.form();
+    void this.finish(
+      'form',
+      this.signup()
+        ? this.session.register({
+            name: form.name.trim(),
+            email: form.email.trim(),
+            password: form.password,
+            phone: form.phone.trim() || null,
+          })
+        : this.session.signIn(form.email, form.password),
+    );
+  }
+
+  /** Opens Google's popup straight from the click, so the browser lets it through. */
+  protected async withGoogle(): Promise<void> {
+    if (this.busy()) return;
+    this.error.set(null);
+    let code: string | null;
+    try {
+      code = await this.googlePopup.open();
+    } catch {
+      this.error.set(serverError('google_failed'));
+      return;
+    }
+    if (code) await this.finish('google', this.session.google(code));
+  }
+
+  protected tryDemo(role: Role): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    void this.finish(role, this.session.demo(role));
+  }
+
+  /** Once signed in, back to the page that asked, or to where the role starts. */
+  private async finish(what: Busy, signingIn: Promise<Session>): Promise<void> {
+    this.busy.set(what);
+    try {
+      const session = await signingIn;
+      await this.router.navigateByUrl(destinationFor(session.role, this.next()));
+    } catch (error) {
+      this.error.set(serverError(problemOf(error)?.code));
+    } finally {
+      this.busy.set(null);
+    }
   }
 
   private form(): AuthForm {

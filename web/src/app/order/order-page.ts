@@ -14,7 +14,7 @@ import { LucideChevronLeft, LucideChevronRight, LucideMinus, LucidePlus } from '
 import type { PaddingOptions } from 'maplibre-gl';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { AuthSession } from '../core/auth/auth-session';
 import { km } from '../dispatch/queue';
 import { tokens } from '../tokens';
 import { BottomSheet, Button, IconButton, Panel, Segmented, type SegmentOption } from '../ui';
@@ -68,7 +68,7 @@ const SKELETON_ROWS = 6;
 })
 export class OrderPage {
   private readonly api = inject(ApiClient);
-  private readonly session = inject(DemoSession);
+  private readonly session = inject(AuthSession);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
@@ -155,7 +155,7 @@ export class OrderPage {
     this.loading.set(true);
     this.failed.set(false);
     try {
-      await this.session.signIn('Customer');
+      await this.session.token();
       const [address] = await firstValueFrom(this.api.get('/api/v1/customer/addresses'));
       if (!address) throw new Error('No saved address.');
       this.address.set(address);

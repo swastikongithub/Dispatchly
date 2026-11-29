@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient, type Api } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { DemoCustomer } from '../core/auth/demo-customer';
 import { LiveHub } from '../core/live/live-hub';
 import { RiderMotion, defaultMotion, type RiderPoint } from '../dispatch/rider-motion';
 import { tokens } from '../tokens';
@@ -57,7 +57,7 @@ const NEAR = '28.6315,77.2167';
 @Injectable()
 export class LandingStore {
   private readonly api = inject(ApiClient);
-  private readonly session = inject(DemoSession);
+  private readonly demo = inject(DemoCustomer);
   private readonly injector = inject(Injector);
   readonly tracking = inject(TrackingStore);
 
@@ -107,9 +107,9 @@ export class LandingStore {
   start(): void {
     this.started.set(true);
     const hub = new LiveHub({
-      token: async () => (await this.session.signIn('Customer')).token,
+      token: () => this.demo.token(),
       onConnect: () => this.connected(),
-      onUnauthorized: () => this.session.expire(),
+      onUnauthorized: () => this.demo.expire(),
     });
     hub.on('riders:batch', (batch: RidersBatch) => this.onBatch(batch));
     hub.on('stats:changed', (stats: LiveStats, at: string) => this.onStats(stats, at));

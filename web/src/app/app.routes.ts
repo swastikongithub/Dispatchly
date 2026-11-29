@@ -1,4 +1,5 @@
 import { Routes, type UrlMatcher } from '@angular/router';
+import { signedInAs } from './core/auth/auth-session';
 
 /**
  * `/signin` and `/signup` as one route, so switching between them keeps the page (and its map)
@@ -18,21 +19,25 @@ export const routes: Routes = [
   },
   {
     path: 'dispatch',
+    canActivate: [signedInAs('Dispatcher')],
     title: 'Dispatch · Dispatchly',
     loadComponent: () => import('./dispatch/dispatch-page').then((m) => m.DispatchPage),
   },
   {
     path: 'order',
+    canActivate: [signedInAs('Customer')],
     title: 'New order · Dispatchly',
     loadComponent: () => import('./order/order-page').then((m) => m.OrderPage),
   },
   {
     path: 'track/:code',
+    canActivate: [signedInAs('Customer')],
     title: 'Track your order · Dispatchly',
     loadComponent: () => import('./tracking/tracking-page').then((m) => m.TrackingPage),
   },
   {
     path: 'rider',
+    canActivate: [signedInAs('Rider')],
     title: 'Rider · Dispatchly',
     loadComponent: () => import('./rider/rider-page').then((m) => m.RiderPage),
   },

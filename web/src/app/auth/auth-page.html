@@ -40,12 +40,20 @@
       </div>
     </div>
 
-    <div class="rise" style="--i: 4">
-      <button uiButton="outline" type="button" class="wide google">
-        <img src="brand/google-g.svg" alt="" />Continue with Google
-      </button>
-      <p class="or">or with your email</p>
-    </div>
+    @if (!googleOff()) {
+      <div class="rise" style="--i: 4">
+        <button
+          uiButton="outline"
+          type="button"
+          class="wide google"
+          [loading]="busy() === 'google'"
+          (click)="withGoogle()"
+        >
+          <img src="brand/google-g.svg" alt="" />Continue with Google
+        </button>
+        <p class="or">or with your email</p>
+      </div>
+    }
 
     <form class="form rise" style="--i: 5" novalidate (submit)="submit($event)">
       <div class="reveal" [class.open]="signup()" [attr.inert]="signup() ? null : ''">
@@ -162,8 +170,8 @@
         </p>
       }
 
-      <button uiButton="primary" type="submit" class="wide submit" [loading]="busy()">
-        @if (busy()) {
+      <button uiButton="primary" type="submit" class="wide submit" [loading]="busy() === 'form'">
+        @if (busy() === 'form') {
           {{ signup() ? 'Creating your account…' : 'Signing in…' }}
         } @else {
           {{ signup() ? 'Create account' : 'Sign in' }}
@@ -175,15 +183,30 @@
   <section class="demo rise" style="--i: 6" aria-labelledby="demo-title">
     <p id="demo-title" class="demo-title">Just looking? Try the live demo as</p>
     <div class="roles">
-      <a uiButton="secondary" routerLink="/dispatch">
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Dispatcher'"
+        (click)="tryDemo('Dispatcher')"
+      >
         <svg lucideLayoutDashboard aria-hidden="true"></svg>Dispatcher
-      </a>
-      <a uiButton="secondary" routerLink="/order">
+      </button>
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Customer'"
+        (click)="tryDemo('Customer')"
+      >
         <svg lucideShoppingBag aria-hidden="true"></svg>Customer
-      </a>
-      <a uiButton="secondary" routerLink="/rider">
+      </button>
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Rider'"
+        (click)="tryDemo('Rider')"
+      >
         <svg lucideBike aria-hidden="true"></svg>Rider
-      </a>
+      </button>
     </div>
   </section>
 </main>

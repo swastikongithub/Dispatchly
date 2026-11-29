@@ -34,3 +34,27 @@ export function validate(mode: AuthMode, form: AuthForm): AuthErrors {
   }
   return errors;
 }
+
+/** What to say when the server says no, by its problem `code`; anything else is a lost connection. */
+export function serverError(code: string | null | undefined): string {
+  switch (code) {
+    case 'wrong_credentials':
+      return 'That email and password don’t match.';
+    case 'too_many_attempts':
+      return 'Too many wrong passwords. Try again in a few minutes.';
+    case 'email_taken':
+      return 'There’s already an account with this email. Sign in instead.';
+    case 'invalid_email':
+      return 'Enter an email address like name@example.com.';
+    case 'weak_password':
+      return `Use at least ${MIN_PASSWORD} characters.`;
+    case 'invalid_phone':
+      return 'Enter a 10-digit mobile number.';
+    case 'google_email_unverified':
+      return 'Verify your email with Google first, or sign up with your email.';
+    case 'google_failed':
+      return 'Google sign-in didn’t go through. Try again.';
+    default:
+      return 'Couldn’t reach the server. Try again in a moment.';
+  }
+}

@@ -1,0 +1,139 @@
+import { HttpInterceptorFn } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Router, type CanActivateFn } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ApiClient, BEARER, type Api } from '../api/api-client';
+
+export type Role = Api['Role'];
+export type Session = Api['Session'];
+
+/** The pages each role works in; the first is where they start after signing in. */
+const PAGES: Record<Role, string[]> = {
+  Dispatcher: ['/dispatch'],
+  Customer: ['/order', '/track'],
+  Rider: ['/rider'],
+};
+
+/** An account's session is kept across visits; a demo session only for the tab. */
+const ACCOUNT_KEY = 'dispatchly.account';
+const DEMO_KEY = 'dispatchly.session';
+/** Renew a demo token with less than this left, so a call never goes out on an expiring one. */
+export const MARGIN_MS = 60_000;
+
+function stored(storage: Storage, key: string): Session | null {
+  try {
+    const raw = storage.getItem(key);
+    const session = raw ? (JSON.parse(raw) as Session) : null;
+    return session && Date.parse(session.expiresAt) > Date.now() ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Who is signed in (PLAN.md §3.4): an account, with an email and password or with Google, or one
+ * of the demo roles (PLAN.md §1.3) picked on the sign-in page. Tokens last 12 hours. A demo one is
+ * renewed before it runs out; an account's runs out, and then it's back to the sign-in page.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthSession {
+  private readonly api = inject(ApiClient);
+  private readonly router = inject(Router);
+  private pending?: Promise<Session>;
+
+  /** The tab's demo session if it has one, else the account's. */
+  readonly current = signal<Session | null>(
+    stored(sessionStorage, DEMO_KEY) ?? stored(localStorage, ACCOUNT_KEY),
+  );
+
+  /** Signed in as `role`, with time left. */
+  is(role: Role): boolean {
+    const session = this.current();
+    return session?.role === role && Date.parse(session.expiresAt) > Date.now();
+  }
+
+  /** The token for the next call: the session's, a demo one renewed if it's nearly out. */
+  async token(): Promise<string> {
+    const session = this.current();
+    if (session && Date.parse(session.expiresAt) - Date.now() > MARGIN_MS) return session.token;
+    if (session?.demo) return (await this.demo(session.role)).token;
+    this.expire();
+    throw new Error('Not signed in.');
+  }
+
+  /** One click into the live demo as `role`, for this tab. */
+  demo(role: Role): Promise<Session> {
+    this.pending ??= firstValueFrom(this.api.post('/api/v1/auth/demo', { body: { role } }))
+      .then((session) => this.keep(session))
+      .finally(() => (this.pending = undefined));
+    return this.pending;
+  }
+
+  async signIn(email: string, password: string): Promise<Session> {
+    const body = { email: email.trim(), password };
+    return this.keep(await firstValueFrom(this.api.post('/api/v1/auth/login', { body })));
+  }
+
+  /** Sign up: customers only, since a rider's account is made by their dispatcher. */
+  async register(body: Api['RegisterRequest']): Promise<Session> {
+    return this.keep(await firstValueFrom(this.api.post('/api/v1/auth/register', { body })));
+  }
+
+  /** Google's OAuth client for the sign-in popup; null when Google sign-in isn't set up. */
+  async googleClientId(): Promise<string | null> {
+    return (await firstValueFrom(this.api.get('/api/v1/auth/google'))).clientId ?? null;
+  }
+
+  /** Signs in with the code from Google's popup. */
+  async google(code: string): Promise<Session> {
+    const body = { code };
+    return this.keep(await firstValueFrom(this.api.post('/api/v1/auth/google', { body })));
+  }
+
+  /**
+   * Drops the session the server refused or that ran out, and asks to sign in again, coming
+   * back to this page after.
+   */
+  expire(): void {
+    if (this.current()?.demo) sessionStorage.removeItem(DEMO_KEY);
+    else localStorage.removeItem(ACCOUNT_KEY);
+    this.current.set(null);
+    void this.router.navigate(['/signin'], { queryParams: { next: this.router.url } });
+  }
+
+  private keep(session: Session): Session {
+    if (session.demo) {
+      sessionStorage.setItem(DEMO_KEY, JSON.stringify(session));
+    } else {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(session));
+      sessionStorage.removeItem(DEMO_KEY);
+    }
+    this.current.set(session);
+    return session;
+  }
+}
+
+/** Where to go once signed in as `role`: back to `next` if it's one of the role's pages, else their first. */
+export function destinationFor(role: Role, next: string | null | undefined): string {
+  const pages = PAGES[role];
+  const path = next?.split(/[?#]/)[0] ?? '';
+  return next && pages.some((page) => path === page || path.startsWith(`${page}/`))
+    ? next
+    : pages[0]!;
+}
+
+/** Lets `role` in; anyone else signs in first, and comes back to the page after. */
+export function signedInAs(role: Role): CanActivateFn {
+  return (_, state) =>
+    inject(AuthSession).is(role) ||
+    inject(Router).createUrlTree(['/signin'], { queryParams: { next: state.url } });
+}
+
+/** Sends the session's token with every API call, unless the call brings its own (`BEARER`). */
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const own = request.context.get(BEARER);
+  const token = own === undefined ? inject(AuthSession).current()?.token : own;
+  return token && request.url.startsWith('/api/')
+    ? next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }))
+    : next(request);
+};

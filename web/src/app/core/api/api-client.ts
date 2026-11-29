@@ -1,5 +1,11 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import {
+  HttpClient,
+  HttpContext,
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpParams,
+} from '@angular/common/http';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { components, paths } from './schema';
 
@@ -13,6 +19,18 @@ export type Api = components['schemas'];
 export type Problem = Api['ProblemDetails'];
 
 type Method = 'get' | 'post' | 'put';
+
+/**
+ * The token a call carries in place of the signed-in session's, `null` for none. Left unset, the
+ * call carries the session's (see `authInterceptor`).
+ */
+export const BEARER = new HttpContextToken<string | null | undefined>(() => undefined);
+
+/**
+ * Where an `ApiClient` is provided beside this, its calls carry the token it gives (see
+ * `provideDemoCustomer`) rather than the signed-in session's.
+ */
+export const API_BEARER = new InjectionToken<() => string | null>('API_BEARER');
 
 /** The API paths with an operation for `M`, e.g. `PathsFor<'post'>`. */
 export type PathsFor<M extends Method> = {
@@ -66,6 +84,7 @@ interface UntypedOptions {
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private readonly http = inject(HttpClient);
+  private readonly bearer = inject(API_BEARER, { optional: true });
 
   get<P extends PathsFor<'get'>>(path: P, ...[options]: Args<Operation<P, 'get'>>) {
     return this.send<ResultOf<Operation<P, 'get'>>>('GET', path, options);
@@ -94,7 +113,8 @@ export class ApiClient {
         params = params.set(key, String(value));
       }
     }
-    return this.http.request<T>(method, url, { body, params, responseType: 'json' });
+    const context = this.bearer ? new HttpContext().set(BEARER, this.bearer()) : undefined;
+    return this.http.request<T>(method, url, { body, params, responseType: 'json', context });
   }
 }
 

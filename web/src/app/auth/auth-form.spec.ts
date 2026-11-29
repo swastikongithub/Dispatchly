@@ -1,4 +1,4 @@
-import { validate } from './auth-form';
+import { serverError, validate } from './auth-form';
 
 const filled = {
   name: 'Riya Kapoor',
@@ -45,5 +45,13 @@ describe('validate', () => {
     expect(validate('signup', short)).toEqual({ password: 'Use at least 8 characters.' });
     expect(validate('signin', { ...filled, password: '' }).password).toBe('Enter your password.');
     expect(validate('signup', { ...filled, password: '' }).password).toBe('Choose a password.');
+  });
+
+  it('says what the server meant, and anything else is the connection', () => {
+    expect(serverError('wrong_credentials')).toBe('That email and password don’t match.');
+    expect(serverError('email_taken')).toBe(
+      'There’s already an account with this email. Sign in instead.',
+    );
+    expect(serverError(undefined)).toBe('Couldn’t reach the server. Try again in a moment.');
   });
 });

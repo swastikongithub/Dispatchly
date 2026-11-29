@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
+import { provideDemoCustomer } from '../core/auth/demo-customer';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
 import { entered, prefersReducedMotion } from '../ui/motion';
@@ -43,7 +44,7 @@ import { LandingStore } from './landing-store';
     Stat,
     Wordmark,
   ],
-  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion],
+  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion, ...provideDemoCustomer()],
   templateUrl: './landing-page.html',
   styleUrls: ['./landing-page.css', './landing-header.css'],
   host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },

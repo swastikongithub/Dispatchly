@@ -22,7 +22,7 @@ import {
 } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
 import { ApiClient, problemOf } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { AuthSession } from '../core/auth/auth-session';
 import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
@@ -108,7 +108,7 @@ export class TrackingPage {
   readonly code = input.required<string>();
 
   protected readonly store = inject(TrackingStore);
-  private readonly session = inject(DemoSession);
+  private readonly session = inject(AuthSession);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
@@ -279,7 +279,7 @@ export class TrackingPage {
 
     // Join the order's group, then read the order (docs/realtime.md, "Recovery").
     const hub = new LiveHub({
-      token: async () => (await this.session.signIn('Customer')).token,
+      token: () => this.session.token(),
       onConnect: async (connection) => {
         const code = this.displayCode();
         this.store.holdMessages();
@@ -310,7 +310,7 @@ export class TrackingPage {
       this.announced.set('New message from support');
     });
     // Sign in first, so the order request carries the token.
-    void this.session.signIn('Customer').then(
+    void this.session.token().then(
       () => hub.start(),
       () => {
         this.store.failed.set(true);

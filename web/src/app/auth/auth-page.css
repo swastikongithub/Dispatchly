@@ -99,7 +99,7 @@ p {
   gap: var(--spacing-8);
   margin-top: var(--spacing-12);
 }
-.roles a {
+.roles button {
   padding-inline: var(--spacing-12);
 }
 

@@ -14,7 +14,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideChevronDown, LucideMessageCircle } from '@lucide/angular';
 import type { SupportChat } from '../core/support/support-thread';
-import { DemoSession } from '../core/auth/demo-session';
+import { AuthSession } from '../core/auth/auth-session';
 import { LiveHub, type HubState } from '../core/live/live-hub';
 import { tokens } from '../tokens';
 import {
@@ -85,7 +85,7 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
 export class DispatchPage {
   protected readonly store = inject(DispatchStore);
   protected readonly inbox = inject(SupportInbox);
-  private readonly session = inject(DemoSession);
+  private readonly session = inject(AuthSession);
 
   protected readonly map = viewChild.required(LiveMap);
   private readonly orders = viewChild(OrdersPanel);
@@ -239,7 +239,7 @@ export class DispatchPage {
     }
 
     const hub = new LiveHub({
-      token: async () => (await this.session.signIn('Dispatcher')).token,
+      token: () => this.session.token(),
       onConnect: async (connection) => {
         this.store.holdMessages();
         await connection.invoke('JoinDispatch');
@@ -257,7 +257,7 @@ export class DispatchPage {
     hub.on('stats:changed', (stats: LiveStats, at: string) => this.store.onStatsChanged(stats, at));
     hub.on('support:changed', (chat: SupportChat) => this.inbox.onChanged(chat));
     // Sign in first, so the snapshot request carries the token.
-    void this.session.signIn('Dispatcher').then(
+    void this.session.token().then(
       () => hub.start(),
       () => {
         this.store.failed.set(true);
