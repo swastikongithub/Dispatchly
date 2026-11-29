@@ -58,6 +58,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         builder.Property(c => c.Name).HasMaxLength(100);
         builder.Property(c => c.Phone).HasMaxLength(32);
+        builder.Ignore(c => c.HasPhone);
         builder.OwnsMany(c => c.SavedAddresses, addresses => addresses.ToJson("saved_addresses"));
         builder.Navigation(c => c.SavedAddresses).HasField("_savedAddresses");
     }

@@ -111,4 +111,19 @@ public sealed class PlaceOrderTests(PostgisServer postgis)
         Assert.Equal(0, await app.QueryAsync(db => db.Orders.CountAsync(Ct)));
         Assert.Equal(0, await app.QueryAsync(db => db.Riders.CountAsync(r => r.Status == RiderStatus.Assigned, Ct)));
     }
+
+    [Fact]
+    public async Task A_customer_without_a_phone_number_cannot_order()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.None);
+        var world = new World(app);
+        var restaurant = await world.RestaurantAsync();
+        var customer = await world.CustomerAsync(phone: "");
+        await world.RiderAsync(restaurant.Location, 300);
+
+        var response = await app.Customer(customer.Id).PostJsonAsync("/api/v1/orders", World.OrderFrom(restaurant));
+
+        await response.AssertProblemAsync(HttpStatusCode.Conflict, "phone_required");
+        Assert.Equal(0, await app.QueryAsync(db => db.Orders.CountAsync(Ct)));
+    }
 }

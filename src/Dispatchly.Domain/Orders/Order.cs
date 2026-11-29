@@ -119,6 +119,10 @@ public sealed class Order
         DispatchPolicy policy,
         DateTimeOffset now)
     {
+        if (!customer.HasPhone)
+        {
+            throw new DomainException("phone_required", "Add a phone number first, so the rider can call.");
+        }
         if (items.Count is 0 or > MaxLines)
         {
             throw new DomainException("invalid_items", $"An order needs 1 to {MaxLines} lines.");

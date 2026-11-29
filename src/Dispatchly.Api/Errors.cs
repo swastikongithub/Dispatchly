@@ -12,7 +12,7 @@ namespace Dispatchly.Api;
 /// </summary>
 internal sealed class ErrorHandler(IProblemDetailsService problems, ILogger<ErrorHandler> logger) : IExceptionHandler
 {
-    private static readonly HashSet<string> BadRequestCodes = ["invalid_items", "drop_too_far", "invalid_message"];
+    private static readonly HashSet<string> BadRequestCodes = ["invalid_items", "drop_too_far", "invalid_message", "invalid_phone"];
 
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
