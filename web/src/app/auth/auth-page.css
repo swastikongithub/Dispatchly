@@ -1,0 +1,154 @@
+/*
+ * The form beside the live city (§5.5): a 400 px column, as the tracking page's desktop sheet,
+ * then the landing hero's map filling the rest. On a phone the map is a band at the top and the
+ * form comes up over it as a sheet.
+ */
+:host {
+  display: grid;
+  grid-template-columns:
+    calc(var(--spacing-tracking-desktop-sheet-width) + var(--spacing-64) * 2)
+    minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--color-dark-landing-canvas);
+  color: var(--color-dark-text-primary-landing);
+  /* The landing's own canvas and text, for the buttons and the wordmark on it. */
+  --ui-canvas: var(--color-dark-landing-canvas);
+  --ui-text-primary: var(--color-dark-text-primary-landing);
+}
+p {
+  margin: 0;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-24) var(--spacing-64) var(--spacing-40);
+}
+.top {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-action-button);
+}
+.brand {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+}
+.main {
+  margin-block: auto;
+  padding-block: var(--spacing-32);
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-section-title);
+  line-height: var(--text-section-title--line-height);
+  letter-spacing: var(--text-section-title--letter-spacing);
+  font-weight: var(--text-section-title--font-weight);
+}
+/* The heading may run into the gutter rather than leave a word on a line of its own. */
+:host(:not(.compact)) .title {
+  margin-right: calc(var(--spacing-64) * -1);
+}
+.lead {
+  margin-top: var(--spacing-16);
+  font-size: var(--text-body-large);
+  line-height: var(--text-body-large--line-height);
+  color: var(--color-dark-text-secondary-alt);
+  text-wrap: pretty;
+}
+.tabs {
+  margin-top: var(--spacing-32);
+}
+.wide {
+  width: 100%;
+}
+.google {
+  margin-top: var(--spacing-20);
+}
+.google img {
+  width: var(--icon-size-18);
+  height: var(--icon-size-18);
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  margin-block: var(--spacing-20);
+  font-size: var(--text-meta);
+  color: var(--color-dark-text-tertiary);
+  white-space: nowrap;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: var(--border-width-hairline);
+  background: var(--color-dark-hairline);
+}
+.demo {
+  padding-top: var(--spacing-24);
+  border-top: var(--border-width-hairline) solid var(--color-dark-hairline);
+}
+.demo-title {
+  font-size: var(--text-ui);
+  color: var(--color-dark-text-secondary-alt);
+}
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-8);
+  margin-top: var(--spacing-12);
+}
+.roles a {
+  padding-inline: var(--spacing-12);
+}
+
+/* The tour stays in view, inset like the landing's frame, while a long form scrolls. */
+.tour {
+  position: sticky;
+  top: var(--spacing-24);
+  height: calc(100dvh - var(--spacing-24) * 2);
+  margin: var(--spacing-24) var(--spacing-24) var(--spacing-24) 0;
+  animation: frame-in var(--duration-headline-reveal) var(--ease-enter) both;
+  animation-delay: calc(var(--duration-headline-stagger) * 2);
+}
+
+:host(.compact) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:host(.compact) .tour {
+  order: -1;
+  position: relative;
+  top: 0;
+  height: calc(var(--spacing-120) * 2);
+  margin: 0;
+}
+:host(.compact) .side {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--radius-sheet) * -1);
+  padding: var(--spacing-24) var(--spacing-page-gutter) var(--spacing-32);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--ui-canvas);
+}
+:host(.compact) .main {
+  padding-block: var(--spacing-24) var(--spacing-40);
+}
+
+/* On load: each part rises and fades in, 60 ms after the one before (as the landing's pitch). */
+.rise {
+  animation: rise var(--duration-headline-reveal) var(--ease-enter) both;
+  animation-delay: calc(var(--duration-headline-stagger) * var(--i, 0));
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-24));
+  }
+}
+@keyframes frame-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--scale-map-frame-enter));
+  }
+}

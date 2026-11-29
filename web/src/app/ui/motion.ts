@@ -16,6 +16,19 @@ export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Once `el`'s entrance has finished; at once if it has none. */
+export function entered(el: HTMLElement): Promise<void> {
+  if (!el.getAnimations().length) return Promise.resolve();
+  return new Promise((resolve) => {
+    const end = (event: AnimationEvent) => {
+      if (event.target !== el) return;
+      el.removeEventListener('animationend', end);
+      resolve();
+    };
+    el.addEventListener('animationend', end);
+  });
+}
+
 /**
  * Runs a damped spring (unit mass) from `from` to `to` on requestAnimationFrame and calls
  * `update` with each position. Returns a function that stops it. With reduced motion the value

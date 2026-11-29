@@ -1,6 +1,21 @@
-import { Routes } from '@angular/router';
+import { Routes, type UrlMatcher } from '@angular/router';
+
+/**
+ * `/signin` and `/signup` as one route, so switching between them keeps the page (and its map)
+ * and only changes `mode`.
+ */
+const authMatcher: UrlMatcher = (segments) =>
+  segments.length === 1 && (segments[0]!.path === 'signin' || segments[0]!.path === 'signup')
+    ? { consumed: segments, posParams: { mode: segments[0]! } }
+    : null;
 
 export const routes: Routes = [
+  {
+    matcher: authMatcher,
+    title: (route) =>
+      route.params['mode'] === 'signup' ? 'Sign up · Dispatchly' : 'Sign in · Dispatchly',
+    loadComponent: () => import('./auth/auth-page').then((m) => m.AuthPage),
+  },
   {
     path: 'dispatch',
     title: 'Dispatch · Dispatchly',

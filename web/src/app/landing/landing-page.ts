@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
-import { prefersReducedMotion } from '../ui/motion';
+import { entered, prefersReducedMotion } from '../ui/motion';
 import { AssignSection } from './assign-section';
 import { DeviceFrames } from './device-frames';
 import { HeroMap } from './hero-map';
@@ -107,17 +107,4 @@ export class LandingPage {
       destroyRef.onDestroy(() => seen.disconnect());
     });
   }
-}
-
-/** Once `el`'s entrance has finished; at once if it has none. */
-function entered(el: HTMLElement): Promise<void> {
-  if (!el.getAnimations().length) return Promise.resolve();
-  return new Promise((resolve) => {
-    const end = (event: AnimationEvent) => {
-      if (event.target !== el) return;
-      el.removeEventListener('animationend', end);
-      resolve();
-    };
-    el.addEventListener('animationend', end);
-  });
 }
