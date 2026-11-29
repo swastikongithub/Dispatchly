@@ -1,0 +1,201 @@
+:host {
+  display: block;
+  background: var(--color-dark-landing-canvas);
+  color: var(--color-dark-text-primary-landing);
+  /* The landing's own canvas and text, for the buttons and the wordmark on it. */
+  --ui-canvas: var(--color-dark-landing-canvas);
+  --ui-text-primary: var(--color-dark-text-primary-landing);
+  /* The design's columns: 1200 px of content inside 24 px gutters. */
+  --column: var(--spacing-content-max-width);
+  --gutter: var(--spacing-page-gutter);
+}
+a {
+  color: inherit;
+}
+a:not([uiButton]):hover {
+  opacity: var(--opacity-link-hover);
+}
+p {
+  margin: 0;
+}
+.header,
+.hero,
+.numbers,
+.footer-inner {
+  box-sizing: content-box;
+  max-width: var(--column);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-20);
+  padding-block: var(--spacing-18);
+}
+.brand {
+  display: flex;
+  text-decoration: none;
+  color: var(--color-dark-text-primary-landing);
+}
+.nav {
+  display: flex;
+  gap: var(--spacing-28);
+  margin-left: auto;
+  font-size: var(--text-ui);
+}
+.nav a,
+.footer-nav a {
+  color: var(--color-dark-text-secondary-alt);
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Phones (§5.5): the links take their own row under the brand, and scroll sideways. */
+:host(.compact) .nav {
+  order: 1;
+  flex: 1 0 100%;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--spacing-4) var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:host(.compact) .open {
+  margin-left: auto;
+}
+
+.hero {
+  padding-top: var(--spacing-72);
+  text-align: center;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  margin-bottom: var(--spacing-24);
+  padding: var(--spacing-6) var(--spacing-12);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-orange-tint-pill);
+  color: var(--color-accent-orange-text-on-dark);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-medium);
+}
+.dot {
+  width: var(--spacing-dot-live);
+  height: var(--spacing-dot-live);
+  border-radius: var(--radius-circle);
+  background: var(--color-accent-orange);
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-hero-display);
+  line-height: var(--text-hero-display--line-height);
+  letter-spacing: var(--text-hero-display--letter-spacing);
+  font-weight: var(--text-hero-display--font-weight);
+}
+.line {
+  display: block;
+}
+.accent {
+  color: var(--color-accent-orange);
+}
+.lead {
+  max-width: var(--spacing-landing-lead-max-width);
+  margin: var(--spacing-28) auto 0;
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+  color: var(--color-dark-text-secondary-alt);
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-12);
+  margin-top: var(--spacing-36);
+}
+.frame {
+  margin-top: var(--spacing-64);
+  animation: frame-in var(--duration-headline-reveal) var(--ease-enter) both;
+  animation-delay: calc(var(--duration-headline-stagger) * 6);
+}
+
+/* On load: each line rises and fades in, 60 ms after the one before (PLAN.md §5.1). */
+.rise {
+  animation: rise var(--duration-headline-reveal) var(--ease-enter) both;
+}
+.line:nth-child(1) {
+  animation-delay: var(--duration-headline-stagger);
+}
+.line:nth-child(2) {
+  animation-delay: calc(var(--duration-headline-stagger) * 2);
+}
+.line:nth-child(3) {
+  animation-delay: calc(var(--duration-headline-stagger) * 3);
+}
+.lead {
+  animation-delay: calc(var(--duration-headline-stagger) * 4);
+}
+.actions {
+  animation-delay: calc(var(--duration-headline-stagger) * 5);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-24));
+  }
+}
+@keyframes frame-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--scale-map-frame-enter));
+  }
+}
+
+.numbers {
+  padding-top: var(--spacing-56);
+  padding-bottom: var(--spacing-104);
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+}
+.stats ui-stat {
+  flex: 1 1 var(--spacing-landing-stat-flex-basis);
+}
+:host(.compact) .stats ui-stat {
+  flex-basis: 50%;
+}
+.note {
+  margin-top: var(--spacing-20);
+  font-size: var(--text-meta);
+  color: var(--color-dark-text-tertiary);
+}
+
+.footer {
+  border-top: var(--border-width-hairline) solid var(--color-dark-hairline);
+}
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-16) var(--spacing-32);
+  padding-top: var(--spacing-28);
+  padding-bottom: var(--spacing-40);
+}
+.credit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-12);
+  font-size: var(--text-meta);
+  color: var(--color-dark-text-secondary-alt);
+}
+.footer-nav {
+  display: flex;
+  gap: var(--spacing-24);
+  font-size: var(--text-meta);
+}
