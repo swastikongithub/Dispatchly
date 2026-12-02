@@ -8,11 +8,11 @@ namespace Dispatchly.Application.Customers;
 public sealed class CustomerService(IDispatchStore store, IDispatchReader reader, DispatchPolicy policy)
 {
     /// <summary>
-    /// Saves where a customer lives as their Home, the order page's start. A restaurant must be
-    /// close enough to deliver there. The pin comes with no place name, so its area is the
-    /// nearest restaurant's.
+    /// Saves an address under its name, in place of the one by that name. A restaurant must be
+    /// close enough to deliver there. The pin comes with no place name, so its area is the nearest
+    /// restaurant's.
     /// </summary>
-    public async Task<CustomerAddress> SaveHomeAsync(int customerId, SaveHomeRequest request, CancellationToken ct)
+    public async Task<CustomerAddress> SaveAddressAsync(int customerId, SaveAddressRequest request, CancellationToken ct)
     {
         var location = new GeoPoint(request.Lat, request.Lng);
         var nearest = await reader.RestaurantsNearAsync(location, 1, ct);
@@ -20,13 +20,27 @@ public sealed class CustomerService(IDispatchStore store, IDispatchReader reader
         {
             throw new InvalidRequestException("outside_delivery_area", "No restaurant delivers there yet.");
         }
-        var customer = await store.FindCustomerAsync(customerId, ct)
-            ?? throw new NotFoundException($"Customer {customerId} not found.");
+        var customer = await FindAsync(customerId, ct);
 
+        var label = request.Label.Trim();
         var address = request.Address.Trim();
         var area = nearest[0].Restaurant.Area;
-        customer.SaveHome(address, area, location.Lat, location.Lng);
+        customer.SaveAddress(label, address, area, location.Lat, location.Lng);
         await store.SaveChangesAsync(ct);
-        return new CustomerAddress(Customer.HomeLabel, address, area, new Position(location.Lat, location.Lng));
+        return new CustomerAddress(label, address, area, new Position(location.Lat, location.Lng));
     }
+
+    /// <summary>Deletes the customer's address with this name.</summary>
+    public async Task RemoveAddressAsync(int customerId, string label, CancellationToken ct)
+    {
+        var customer = await FindAsync(customerId, ct);
+        if (!customer.RemoveAddress(label))
+        {
+            throw new NotFoundException($"No address is saved as {label}.");
+        }
+        await store.SaveChangesAsync(ct);
+    }
+
+    private async Task<Customer> FindAsync(int customerId, CancellationToken ct) =>
+        await store.FindCustomerAsync(customerId, ct) ?? throw new NotFoundException($"Customer {customerId} not found.");
 }

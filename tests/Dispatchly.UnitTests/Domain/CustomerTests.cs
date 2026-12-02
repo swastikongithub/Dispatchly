@@ -60,18 +60,55 @@ public sealed class CustomerTests
     }
 
     [Fact]
-    public void A_new_home_replaces_the_old_one_and_comes_first()
+    public void An_address_saved_under_a_name_it_has_replaces_that_one_where_it_is()
     {
         var customer = new Customer("Kabir Rao", "+91 98100 12345",
         [
-            new SavedAddress { Label = "Work", Address = "F-41, Inner Circle", Area = "Connaught Place", Lat = 28.6328, Lng = 77.2197 },
             new SavedAddress { Label = "Home", Address = "C-9, Nizamuddin East", Area = "Nizamuddin East", Lat = 28.5893, Lng = 77.2510 },
+            new SavedAddress { Label = "Work", Address = "F-41, Inner Circle", Area = "Connaught Place", Lat = 28.6328, Lng = 77.2197 },
         ]);
 
-        customer.SaveHome("B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372);
+        customer.SaveAddress(" home ", "B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372);
+        customer.SaveAddress("Mom's place", "22, Sundar Nagar", "Sundar Nagar", 28.6020, 77.2420);
 
         Assert.Equal(
-            [("Home", "B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372), ("Work", "F-41, Inner Circle", "Connaught Place", 28.6328, 77.2197)],
+            [
+                ("home", "B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372),
+                ("Work", "F-41, Inner Circle", "Connaught Place", 28.6328, 77.2197),
+                ("Mom's place", "22, Sundar Nagar", "Sundar Nagar", 28.6020, 77.2420),
+            ],
             customer.SavedAddresses.Select(a => (a.Label, a.Address, a.Area, a.Lat, a.Lng)));
+    }
+
+    [Fact]
+    public void An_address_needs_a_name_and_there_is_room_for_ten()
+    {
+        var customer = new Customer("Kabir Rao", "+91 98100 12345", []);
+
+        Assert.Equal("invalid_label", Assert.Throws<DomainException>(() => customer.SaveAddress("  ", "C-9", "Nizamuddin East", 28.5893, 77.2510)).Code);
+        Assert.Equal("invalid_label", Assert.Throws<DomainException>(() => customer.SaveAddress(new string('a', 41), "C-9", "Nizamuddin East", 28.5893, 77.2510)).Code);
+        for (var i = 1; i <= Customer.MaxAddresses; i++)
+        {
+            customer.SaveAddress($"Place {i}", "C-9", "Nizamuddin East", 28.5893, 77.2510);
+        }
+        Assert.Equal("too_many_addresses", Assert.Throws<DomainException>(() => customer.SaveAddress("One more", "C-9", "Nizamuddin East", 28.5893, 77.2510)).Code);
+        // Replacing one still works when the list is full.
+        customer.SaveAddress("place 3", "D-2", "Nizamuddin East", 28.5893, 77.2510);
+        Assert.Equal(Customer.MaxAddresses, customer.SavedAddresses.Count);
+    }
+
+    [Fact]
+    public void An_address_is_deleted_by_its_name()
+    {
+        var customer = new Customer("Kabir Rao", "+91 98100 12345",
+        [
+            new SavedAddress { Label = "Home", Address = "C-9, Nizamuddin East", Area = "Nizamuddin East", Lat = 28.5893, Lng = 77.2510 },
+            new SavedAddress { Label = "Work", Address = "F-41, Inner Circle", Area = "Connaught Place", Lat = 28.6328, Lng = 77.2197 },
+        ]);
+
+        Assert.True(customer.RemoveAddress("HOME"));
+        Assert.False(customer.RemoveAddress("Home"));
+
+        Assert.Equal(["Work"], customer.SavedAddresses.Select(a => a.Label));
     }
 }

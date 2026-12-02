@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dispatchly.Api;
 using Dispatchly.Api.Auth;
 using Dispatchly.Api.Live;
+using Dispatchly.Api.Places;
 using Dispatchly.Application;
 using Dispatchly.Application.Abstractions;
 using Dispatchly.Application.Customers;
@@ -59,6 +60,8 @@ if (configuration.GetValue("Workers:LiveBroadcast", defaultValue: true))
 builder.Services.AddCitySimulator(configuration.GetSection(SimulatorOptions.Section));
 
 builder.Services.AddDispatchlyAuth(configuration);
+// The address search's places (OpenStreetMap, through Photon).
+builder.Services.AddPlaceSearch(configuration);
 
 // Enums travel as their names ("Searching"), numbers only as JSON numbers: in requests,
 // responses and the OpenAPI document (which reads the HTTP JSON options).

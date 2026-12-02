@@ -1,3 +1,4 @@
+using Dispatchly.Api.Places;
 using Dispatchly.Application;
 using Dispatchly.Domain;
 using Microsoft.AspNetCore.Diagnostics;
@@ -12,7 +13,7 @@ namespace Dispatchly.Api;
 /// </summary>
 internal sealed class ErrorHandler(IProblemDetailsService problems, ILogger<ErrorHandler> logger) : IExceptionHandler
 {
-    private static readonly HashSet<string> BadRequestCodes = ["invalid_items", "drop_too_far", "invalid_message", "invalid_phone"];
+    private static readonly HashSet<string> BadRequestCodes = ["invalid_items", "drop_too_far", "invalid_message", "invalid_phone", "invalid_label", "too_many_addresses"];
 
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
@@ -20,6 +21,7 @@ internal sealed class ErrorHandler(IProblemDetailsService problems, ILogger<Erro
         {
             NotFoundException => (StatusCodes.Status404NotFound, "not_found", "Not found"),
             InvalidRequestException e => (StatusCodes.Status400BadRequest, e.Code, "Invalid request"),
+            PlaceSearchUnavailableException => (StatusCodes.Status503ServiceUnavailable, "places_unavailable", "Unavailable"),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, "Conflict"),
             SignInException { Code: "too_many_attempts" } e => (StatusCodes.Status429TooManyRequests, e.Code, "Too many attempts"),
             SignInException e => (StatusCodes.Status401Unauthorized, e.Code, "Not signed in"),

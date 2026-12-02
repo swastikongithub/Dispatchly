@@ -268,7 +268,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveHomeRequest"
+                "$ref": "#/components/schemas/SaveAddressRequest"
               }
             }
           },
@@ -294,6 +294,38 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customer/addresses/{label}": {
+      "delete": {
+        "tags": [
+          "Customer"
+        ],
+        "parameters": [
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "404": {
             "description": "Not Found",
@@ -741,6 +773,60 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/places": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceSuggestion"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable"
           }
         }
       }
@@ -2093,6 +2179,25 @@
           }
         }
       },
+      "PlaceSuggestion": {
+        "required": [
+          "name",
+          "detail",
+          "location"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          }
+        }
+      },
       "Position": {
         "required": [
           "lat",
@@ -2663,14 +2768,18 @@
           "Rider"
         ]
       },
-      "SaveHomeRequest": {
+      "SaveAddressRequest": {
         "required": [
+          "label",
           "lat",
           "lng",
           "address"
         ],
         "type": "object",
         "properties": {
+          "label": {
+            "type": "string"
+          },
           "lat": {
             "type": "number",
             "format": "double"
@@ -2922,6 +3031,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Places"
     },
     {
       "name": "Restaurants"

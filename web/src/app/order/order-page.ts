@@ -223,7 +223,7 @@ export class OrderPage {
     this.saving.set(true);
     this.saveFailed.set(null);
     try {
-      const body = { lat: pin[1], lng: pin[0], address };
+      const body = { label: 'Home', lat: pin[1], lng: pin[0], address };
       this.address.set(await firstValueFrom(this.api.post('/api/v1/customer/addresses', { body })));
     } catch (error) {
       this.saveFailed.set(

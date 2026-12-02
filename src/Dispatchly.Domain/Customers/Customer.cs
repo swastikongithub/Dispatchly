@@ -36,19 +36,44 @@ public sealed class Customer
     public void ChangePhone(string phone) =>
         Phone = PhoneNumber.Normalize(phone) ?? throw new DomainException("invalid_phone", "Enter a 10-digit mobile number.");
 
-    /// <summary>Where they live, saved as "Home" in place of the Home they had. It comes first: the order page starts there.</summary>
-    public void SaveHome(string address, string area, double lat, double lng)
+    /// <summary>
+    /// Saves an address under a name: "Home", "Work" or one the customer chooses. The address they
+    /// already have by that name (in any case) is replaced where it is; a new one goes last. The
+    /// first is where the order page starts.
+    /// </summary>
+    public void SaveAddress(string label, string address, string area, double lat, double lng)
     {
-        _savedAddresses.RemoveAll(a => a.Label == HomeLabel);
-        _savedAddresses.Insert(0, new SavedAddress { Label = HomeLabel, Address = address, Area = area, Lat = lat, Lng = lng });
+        label = label.Trim();
+        if (label.Length is 0 or > MaxLabelLength)
+        {
+            throw new DomainException("invalid_label", "Name the address, for example Home or Work.");
+        }
+        var saved = new SavedAddress { Label = label, Address = address, Area = area, Lat = lat, Lng = lng };
+        var index = _savedAddresses.FindIndex(a => Same(a.Label, label));
+        if (index >= 0)
+        {
+            _savedAddresses[index] = saved;
+            return;
+        }
+        if (_savedAddresses.Count >= MaxAddresses)
+        {
+            throw new DomainException("too_many_addresses", $"Up to {MaxAddresses} addresses can be saved. Delete one first.");
+        }
+        _savedAddresses.Add(saved);
     }
 
-    public const string HomeLabel = "Home";
+    /// <summary>Deletes the address with this name (in any case); false when there's none.</summary>
+    public bool RemoveAddress(string label) => _savedAddresses.RemoveAll(a => Same(a.Label, label.Trim())) > 0;
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    public const int MaxAddresses = 10;
+    public const int MaxLabelLength = 40;
 }
 
 public sealed class SavedAddress
 {
-    /// <summary>e.g. "Home", shown on the drop pin.</summary>
+    /// <summary>"Home", "Work" or the customer's own name for it, shown on the drop pin.</summary>
     public required string Label { get; init; }
 
     public required string Address { get; init; }
