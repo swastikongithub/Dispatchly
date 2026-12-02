@@ -33,6 +33,68 @@
   .ui-skeleton * {
     visibility: hidden;
   }
+
+  /*
+   * The loader (ui/loader.ts): the brand mark with its dot riding round the ring. Like the
+   * skeletons it loops only while something loads, and stands still under reduced motion. The
+   * dot is cut out of the surface behind it (--loader-cutout), as the wordmark's is.
+   */
+  .ui-loader {
+    display: block;
+    width: var(--spacing-40);
+    height: var(--spacing-40);
+    overflow: visible;
+  }
+  .ui-loader-dot {
+    fill: var(--ui-accent);
+    stroke: var(--loader-cutout, var(--ui-surface));
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+    animation: ui-loader-orbit var(--duration-skeleton-pulse) var(--ease-standard) infinite;
+  }
+  @keyframes ui-loader-orbit {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-loader-dot {
+      animation: none;
+    }
+  }
+
+  /*
+   * A list or card that's loading keeps the room what it holds will take (its skeleton, hidden),
+   * so nothing moves when it arrives, and shows the loader at its top.
+   */
+  .ui-loading {
+    position: relative;
+  }
+  .ui-loading-room {
+    visibility: hidden;
+  }
+  .ui-loading-over {
+    position: absolute;
+    inset: 0 0 auto;
+    padding-top: var(--spacing-40);
+  }
+  /* Something short (a sheet's peek): the loader in its middle. */
+  .ui-loading-over.middle {
+    inset: 0;
+    padding-top: 0;
+  }
+
+  /* While the app starts or a page loads: the loader alone, in the middle of the page. */
+  .ui-boot {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    background: var(--ui-canvas);
+    color: var(--ui-text-primary);
+    --loader-cutout: var(--ui-canvas);
+  }
 }
 
 /* Styleguide only: show the focus ring without moving focus. */

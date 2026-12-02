@@ -6,6 +6,7 @@ export { Chip, type ChipTone } from './chip';
 export { Eta } from './eta';
 export { IconButton } from './icon-button';
 export { Legend, type LegendItem } from './legend';
+export { Loader } from './loader';
 export { MapControls } from './map-controls';
 export { OrderRow } from './order-row';
 export { Panel } from './panel';

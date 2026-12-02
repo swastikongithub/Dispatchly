@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { LucideListFilter } from '@lucide/angular';
 import { tokens } from '../tokens';
-import { Button, IconButton, OrderRow, Segmented, type SegmentOption } from '../ui';
+import { Button, IconButton, Loader, OrderRow, Segmented, type SegmentOption } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { DispatchStore, type QueueEntry } from './dispatch-store';
 import { chipOf, inTab, metaOf, type QueueTab } from './queue';
@@ -36,7 +36,7 @@ const EMPTY: Record<QueueTab, string> = {
  */
 @Component({
   selector: 'app-orders-panel',
-  imports: [Button, IconButton, OrderRow, Segmented, LucideListFilter],
+  imports: [Button, IconButton, Loader, OrderRow, Segmented, LucideListFilter],
   template: `
     <div class="head">
       <h2 class="title">
@@ -69,12 +69,21 @@ const EMPTY: Record<QueueTab, string> = {
         <button type="button" uiButton="menu" (click)="retry()">Try again</button>
       </p>
     }
-    <ul #list class="rows" [class.expanded]="expanded()" aria-label="Order queue">
+    <ul
+      #list
+      class="rows"
+      [class.expanded]="expanded()"
+      [class.ui-loading]="loading() && !store.failed()"
+      aria-label="Order queue"
+    >
       <!-- A first load that failed shows only the retry, not rows still loading. -->
       @if (loading() && !store.failed()) {
+        <li class="ui-loading-over"><ui-loader label="Loading orders" /></li>
         @for (row of skeletonRows; track row) {
           <li
             uiOrderRow
+            class="ui-loading-room"
+            aria-hidden="true"
             [loading]="true"
             orderId="#DL-0000"
             chipTone="accent"

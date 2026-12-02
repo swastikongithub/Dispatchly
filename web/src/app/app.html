@@ -1,1 +1,11 @@
 <router-outlet />
+@if (loading()) {
+  <div
+    class="ui-boot"
+    [class]="theme()"
+    [animate.enter]="started() ? 'boot-in' : ''"
+    animate.leave="boot-out"
+  >
+    <ui-loader size="page" />
+  </div>
+}

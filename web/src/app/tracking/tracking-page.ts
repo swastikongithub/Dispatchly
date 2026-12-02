@@ -27,7 +27,7 @@ import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
 import { tokens } from '../tokens';
-import { BottomSheet, Button, Eta, IconButton, Panel, SegmentedProgress } from '../ui';
+import { BottomSheet, Button, Eta, IconButton, Loader, Panel, SegmentedProgress } from '../ui';
 import {
   announcement,
   distanceAway,
@@ -79,6 +79,7 @@ const afterPickup = (order: OrderDetails) =>
     Button,
     Eta,
     IconButton,
+    Loader,
     LucideChevronLeft,
     LucideCircleQuestionMark,
     LucideLocateFixed,
