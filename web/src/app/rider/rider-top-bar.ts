@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { AccountMenu } from '../account/account-menu';
 import { Roll } from '../ui';
 import { earnedLabel, earningsLine } from './rider-flow';
 import { RiderStore } from './rider-store';
@@ -10,7 +11,7 @@ import { RiderStore } from './rider-store';
  */
 @Component({
   selector: 'app-rider-top-bar',
-  imports: [Roll],
+  imports: [AccountMenu, Roll],
   template: `
     <div class="earnings">
       @if (earned(); as earned) {
@@ -24,18 +25,21 @@ import { RiderStore } from './rider-store';
         <span class="amount ui-skeleton">₹0 · 0 trips</span>
       }
     </div>
-    <button
-      type="button"
-      role="switch"
-      class="online"
-      [attr.aria-checked]="online()"
-      [attr.aria-busy]="switching() || null"
-      [disabled]="!store.self()"
-      (click)="toggled.emit()"
-    >
-      Online
-      <span class="toggle" aria-hidden="true"><span class="thumb"></span></span>
-    </button>
+    <div class="end">
+      <button
+        type="button"
+        role="switch"
+        class="online"
+        [attr.aria-checked]="online()"
+        [attr.aria-busy]="switching() || null"
+        [disabled]="!store.self()"
+        (click)="toggled.emit()"
+      >
+        Online
+        <span class="toggle" aria-hidden="true"><span class="thumb"></span></span>
+      </button>
+      <app-account-menu [floating]="true" />
+    </div>
   `,
   styles: `
     :host {
@@ -44,6 +48,15 @@ import { RiderStore } from './rider-store';
       align-items: center;
       gap: var(--spacing-8);
       pointer-events: none;
+    }
+    /* The switch and (§5.5, for approval) the account, which signs the rider out. */
+    .end {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-8);
+    }
+    app-account-menu {
+      pointer-events: auto;
     }
     .earnings,
     .online {

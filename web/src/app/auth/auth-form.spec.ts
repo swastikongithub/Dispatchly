@@ -1,4 +1,4 @@
-import { serverError, validate } from './auth-form';
+import { isPhone, serverError, validate } from './auth-form';
 
 const filled = {
   name: 'Riya Kapoor',
@@ -53,5 +53,14 @@ describe('validate', () => {
       'There’s already an account with this email. Sign in instead.',
     );
     expect(serverError(undefined)).toBe('Couldn’t reach the server. Try again in a moment.');
+  });
+});
+
+describe('isPhone', () => {
+  it('takes ten digits, with or without +91, spaces, dashes and brackets', () => {
+    expect(isPhone('98765 43210')).toBe(true);
+    expect(isPhone('+91 (98765) 43-210')).toBe(true);
+    expect(isPhone('9876543')).toBe(false);
+    expect(isPhone('')).toBe(false);
   });
 });

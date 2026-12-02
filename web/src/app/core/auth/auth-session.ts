@@ -101,6 +101,14 @@ export class AuthSession {
     void this.router.navigate(['/signin'], { queryParams: { next: this.router.url } });
   }
 
+  /** Signs out of the account and this tab's demo, and goes back to the landing page. */
+  signOut(): void {
+    sessionStorage.removeItem(DEMO_KEY);
+    localStorage.removeItem(ACCOUNT_KEY);
+    this.current.set(null);
+    void this.router.navigateByUrl('/');
+  }
+
   private keep(session: Session): Session {
     if (session.demo) {
       sessionStorage.setItem(DEMO_KEY, JSON.stringify(session));

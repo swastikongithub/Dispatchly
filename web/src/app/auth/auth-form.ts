@@ -23,8 +23,7 @@ export function validate(mode: AuthMode, form: AuthForm): AuthErrors {
   const email = form.email.trim();
   if (!email) errors.email = 'Enter your email address.';
   else if (!EMAIL.test(email)) errors.email = 'Enter an email address like name@example.com.';
-  const phone = form.phone.replace(/[\s()-]/g, '');
-  if (mode === 'signup' && phone && !PHONE.test(phone)) {
+  if (mode === 'signup' && form.phone.trim() && !isPhone(form.phone)) {
     errors.phone = 'Enter a 10-digit mobile number.';
   }
   if (!form.password) {
@@ -33,6 +32,11 @@ export function validate(mode: AuthMode, form: AuthForm): AuthErrors {
     errors.password = `Use at least ${MIN_PASSWORD} characters.`;
   }
   return errors;
+}
+
+/** Whether `value` is a mobile number the server takes. */
+export function isPhone(value: string): boolean {
+  return PHONE.test(value.replace(/[\s()-]/g, ''));
 }
 
 /** What to say when the server says no, by its problem `code`; anything else is a lost connection. */

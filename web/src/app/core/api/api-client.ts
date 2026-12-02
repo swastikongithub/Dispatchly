@@ -18,7 +18,7 @@ export type Api = components['schemas'];
 /** RFC 9457 problem details. `code` is what to switch on, e.g. `no_free_rider`. */
 export type Problem = Api['ProblemDetails'];
 
-type Method = 'get' | 'post' | 'put';
+type Method = 'get' | 'post' | 'put' | 'patch';
 
 /**
  * The token a call carries in place of the signed-in session's, `null` for none. Left unset, the
@@ -96,6 +96,10 @@ export class ApiClient {
 
   put<P extends PathsFor<'put'>>(path: P, ...[options]: Args<Operation<P, 'put'>>) {
     return this.send<ResultOf<Operation<P, 'put'>>>('PUT', path, options);
+  }
+
+  patch<P extends PathsFor<'patch'>>(path: P, ...[options]: Args<Operation<P, 'patch'>>) {
+    return this.send<ResultOf<Operation<P, 'patch'>>>('PATCH', path, options);
   }
 
   private send<T>(method: string, template: string, options: unknown): Observable<T> {

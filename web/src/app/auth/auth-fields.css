@@ -80,6 +80,11 @@ input:-webkit-autofill {
 .message.error {
   color: var(--ui-late-text);
 }
+/* Away from the sign-in page (the account menu, the order summary): the page theme's text colour. */
+.themed label,
+.themed .message:not(.error) {
+  color: var(--ui-text-secondary);
+}
 .alert {
   display: flex;
   gap: var(--spacing-8);

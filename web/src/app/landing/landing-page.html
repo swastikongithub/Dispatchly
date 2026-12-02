@@ -10,8 +10,13 @@
     <a [href]="links.github">GitHub</a>
   </nav>
   <div class="account">
-    <a class="signin" routerLink="/signin">Sign in</a>
-    <a uiButton="contrast" routerLink="/signup">Sign up</a>
+    @if (ownPage(); as page) {
+      <a uiButton="contrast" [routerLink]="page.link">{{ page.label }}</a>
+      <app-account-menu />
+    } @else {
+      <a class="signin" routerLink="/signin">Sign in</a>
+      <a uiButton="contrast" routerLink="/signup">Sign up</a>
+    }
   </div>
 </header>
 
