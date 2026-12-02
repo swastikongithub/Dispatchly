@@ -19,7 +19,7 @@
   z-index: 0;
 }
 
-/* Back, the order pill and (for balance) an empty slot, as tracking's back / pill / help. */
+/* Back, the order pill and the account, as tracking's back / pill / help. */
 .top-bar {
   position: absolute;
   top: var(--spacing-phone-overlay-inset);
@@ -34,6 +34,10 @@
 .top-bar > * {
   pointer-events: auto;
 }
+/* The account menu opens over the sheet. */
+.top-bar:has([role='dialog']) {
+  z-index: 3;
+}
 .top-bar.beside-panel {
   left: calc(var(--spacing-phone-overlay-inset) * 2 + var(--spacing-tracking-desktop-sheet-width));
 }
@@ -45,10 +49,6 @@
   font-weight: var(--font-weight-semibold);
   box-shadow: var(--ui-floating-shadow);
   font-variant-numeric: tabular-nums;
-}
-.balance {
-  width: var(--spacing-floating-button);
-  pointer-events: none;
 }
 
 /* Phones: the sheet stops below the top bar. */
@@ -229,7 +229,11 @@
   flex-direction: column;
   gap: var(--spacing-8);
 }
-.error {
+/* A customer without a number adds it here (§5.5): the sign-in page's field, in light colours. */
+.place .field {
+  margin-bottom: var(--spacing-8);
+}
+.failed {
   margin: 0;
   font-size: var(--text-ui);
   color: var(--ui-late-text);

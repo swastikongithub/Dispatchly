@@ -15,7 +15,7 @@
     <svg lucideChevronLeft aria-hidden="true"></svg>
   </button>
   <span class="title-pill">New order</span>
-  <span class="balance" aria-hidden="true"></span>
+  <app-account-menu [floating]="true" />
 </div>
 
 @if (panel()) {
@@ -163,6 +163,30 @@
         />
 
         <div class="place">
+          @if (phone() === null) {
+            <div class="field themed">
+              <label for="order-phone">Your phone number</label>
+              <div class="control">
+                <input
+                  #phoneField
+                  id="order-phone"
+                  type="tel"
+                  inputmode="tel"
+                  autocomplete="tel"
+                  [value]="newPhone()"
+                  [attr.aria-invalid]="phoneError() ? true : null"
+                  aria-describedby="order-phone-message"
+                  (input)="newPhone.set(phoneField.value); phoneError.set(null)"
+                />
+              </div>
+              <p id="order-phone-message" class="message" [class.error]="!!phoneError()">
+                {{
+                  phoneError() ??
+                    'Your rider calls it if they can’t find you. We save it to your account.'
+                }}
+              </p>
+            </div>
+          }
           <p class="sub total" aria-live="polite">
             @if (count() > 0) {
               {{ itemsLabel(count()) }} · {{ total() }}
@@ -181,7 +205,7 @@
             {{ placing() ? 'Placing order…' : 'Place order' }}
           </button>
           @if (placeFailed()) {
-            <p class="error" role="alert">Couldn’t place the order. Try again.</p>
+            <p class="failed" role="alert">Couldn’t place the order. Try again.</p>
           }
         </div>
       }

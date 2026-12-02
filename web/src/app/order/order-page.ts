@@ -13,7 +13,9 @@ import { Router } from '@angular/router';
 import { LucideChevronLeft, LucideChevronRight, LucideMinus, LucidePlus } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
 import { firstValueFrom } from 'rxjs';
-import { ApiClient } from '../core/api/api-client';
+import { AccountMenu } from '../account/account-menu';
+import { isPhone, serverError } from '../auth/auth-form';
+import { ApiClient, problemOf } from '../core/api/api-client';
 import { AuthSession } from '../core/auth/auth-session';
 import { km } from '../dispatch/queue';
 import { tokens } from '../tokens';
@@ -49,6 +51,7 @@ const SKELETON_ROWS = 6;
 @Component({
   selector: 'app-order-page',
   imports: [
+    AccountMenu,
     BottomSheet,
     Button,
     IconButton,
@@ -63,7 +66,7 @@ const SKELETON_ROWS = 6;
     Segmented,
   ],
   templateUrl: './order-page.html',
-  styleUrl: './order-page.css',
+  styleUrls: ['../auth/auth-fields.css', './order-page.css'],
   host: { class: 'theme-light' },
 })
 export class OrderPage {
@@ -88,6 +91,11 @@ export class OrderPage {
   protected readonly payment = signal<Payment>('Online');
   protected readonly placing = signal(false);
   protected readonly placeFailed = signal(false);
+  /** The number the rider calls: undefined until known, null when the account has none yet. */
+  protected readonly phone = signal<string | null | undefined>(undefined);
+  /** What the customer types when there's no number yet; it's saved before the order goes. */
+  protected readonly newPhone = signal('');
+  protected readonly phoneError = signal<string | null>(null);
 
   protected readonly selected = computed(
     () => this.restaurants().find((r) => r.id === this.selectedId()) ?? null,
@@ -156,6 +164,11 @@ export class OrderPage {
     this.failed.set(false);
     try {
       await this.session.token();
+      void firstValueFrom(this.api.get('/api/v1/me')).then(
+        (profile) => this.phone.set(profile.phone),
+        // Unknown: the order goes, and the server says if a number is needed.
+        () => undefined,
+      );
       const [address] = await firstValueFrom(this.api.get('/api/v1/customer/addresses'));
       if (!address) throw new Error('No saved address.');
       this.address.set(address);
@@ -211,18 +224,38 @@ export class OrderPage {
     const address = this.address();
     const pin = this.orderMap().pin();
     if (!restaurant || !address || !pin || this.count() === 0 || this.placing()) return;
+    if (this.phone() === null && !isPhone(this.newPhone())) {
+      this.phoneError.set(
+        this.newPhone().trim()
+          ? 'Enter a 10-digit mobile number.'
+          : 'Add your phone number to order.',
+      );
+      return;
+    }
     this.placing.set(true);
     this.placeFailed.set(false);
     let code: string;
     try {
+      if (this.phone() === null) {
+        const body = { phone: this.newPhone().trim() };
+        this.phone.set((await firstValueFrom(this.api.patch('/api/v1/me', { body }))).phone);
+      }
       const order = await firstValueFrom(
         this.api.post('/api/v1/orders', {
           body: placeRequest(restaurant, this.cart(), address, pin, this.payment()),
         }),
       );
       code = order.code;
-    } catch {
-      this.placeFailed.set(true);
+    } catch (error) {
+      const code = problemOf(error)?.code;
+      if (code === 'phone_required') {
+        this.phone.set(null);
+        this.phoneError.set('Add your phone number to order.');
+      } else if (code === 'invalid_phone') {
+        this.phoneError.set(serverError(code));
+      } else {
+        this.placeFailed.set(true);
+      }
       this.placing.set(false);
       return;
     }
