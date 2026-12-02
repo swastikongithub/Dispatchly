@@ -94,6 +94,8 @@ curl -s -X POST localhost:5080/api/v1/auth/demo -H 'Content-Type: application/js
 | POST   | `/api/v1/orders`                   | customer             | Place an order; the nearest free rider is assigned straight away if there is one |
 | POST   | `/api/v1/orders/{code}/reassign`   | dispatcher           | Hand an order that hasn't been picked up to the next nearest free rider          |
 | GET    | `/api/v1/restaurants?near=lat,lng` | customer             | The 20 nearest restaurants with their menus                                      |
+| GET    | `/api/v1/customer/addresses`       | customer             | The customer's saved addresses, Home first: where the order page starts          |
+| POST   | `/api/v1/customer/addresses`       | customer account     | Save Home where a restaurant delivers (else 400 `outside_delivery_area`)         |
 | GET    | `/api/v1/stats/live`               | dispatcher           | Riders online, free and on a delivery, active orders, average delivery and more  |
 | GET    | `/api/v1/live/snapshot`            | dispatcher           | The dashboard's first paint: riders on shift, the order queue and the stats      |
 | GET    | `/api/v1/live/public`              | anyone               | The landing page's map and numbers: positions and stats, no names or orders      |

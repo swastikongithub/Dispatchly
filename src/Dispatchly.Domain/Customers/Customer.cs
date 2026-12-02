@@ -35,6 +35,15 @@ public sealed class Customer
     /// <summary>A new number, as the customer typed it (see <see cref="PhoneNumber.Normalize"/>).</summary>
     public void ChangePhone(string phone) =>
         Phone = PhoneNumber.Normalize(phone) ?? throw new DomainException("invalid_phone", "Enter a 10-digit mobile number.");
+
+    /// <summary>Where they live, saved as "Home" in place of the Home they had. It comes first: the order page starts there.</summary>
+    public void SaveHome(string address, string area, double lat, double lng)
+    {
+        _savedAddresses.RemoveAll(a => a.Label == HomeLabel);
+        _savedAddresses.Insert(0, new SavedAddress { Label = HomeLabel, Address = address, Area = area, Lat = lat, Lng = lng });
+    }
+
+    public const string HomeLabel = "Home";
 }
 
 public sealed class SavedAddress

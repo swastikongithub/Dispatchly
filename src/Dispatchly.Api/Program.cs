@@ -5,6 +5,7 @@ using Dispatchly.Api.Auth;
 using Dispatchly.Api.Live;
 using Dispatchly.Application;
 using Dispatchly.Application.Abstractions;
+using Dispatchly.Application.Customers;
 using Dispatchly.Application.Live;
 using Dispatchly.Application.Orders;
 using Dispatchly.Application.Riders;
@@ -44,6 +45,7 @@ builder.Services.AddScoped<RiderService>();
 builder.Services.AddScoped<SupportService>();
 builder.Services.AddScoped<RestaurantQueries>();
 builder.Services.AddScoped<CustomerQueries>();
+builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<StatsQueries>();
 if (configuration.GetValue("Workers:AssignmentRetry", defaultValue: true))
 {

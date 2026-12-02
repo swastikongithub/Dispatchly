@@ -58,4 +58,20 @@ public sealed class CustomerTests
 
         Assert.Equal("phone_required", error.Code);
     }
+
+    [Fact]
+    public void A_new_home_replaces_the_old_one_and_comes_first()
+    {
+        var customer = new Customer("Kabir Rao", "+91 98100 12345",
+        [
+            new SavedAddress { Label = "Work", Address = "F-41, Inner Circle", Area = "Connaught Place", Lat = 28.6328, Lng = 77.2197 },
+            new SavedAddress { Label = "Home", Address = "C-9, Nizamuddin East", Area = "Nizamuddin East", Lat = 28.5893, Lng = 77.2510 },
+        ]);
+
+        customer.SaveHome("B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372);
+
+        Assert.Equal(
+            [("Home", "B-14, Lajpat Nagar II", "Lajpat Nagar II", 28.5672, 77.2372), ("Work", "F-41, Inner Circle", "Connaught Place", 28.6328, 77.2197)],
+            customer.SavedAddresses.Select(a => (a.Label, a.Address, a.Area, a.Lat, a.Lng)));
+    }
 }

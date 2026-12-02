@@ -1,4 +1,5 @@
 using System.Net;
+using Dispatchly.Api.Controllers;
 using Dispatchly.Application;
 using Dispatchly.Domain.Customers;
 using Dispatchly.IntegrationTests.Support;
@@ -74,5 +75,63 @@ public sealed class CustomerAddressTests(PostgisServer postgis)
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.Client().GetAsync(Url, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Dispatcher().GetAsync(Url, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Rider(await app.DemoRiderIdAsync()).GetAsync(Url, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_customer_saves_their_home_and_can_move_it()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.None);
+        await new World(app).RestaurantAsync();
+        var client = await NewCustomerAsync(app);
+        Assert.Empty(await client.GetJsonAsync<List<CustomerAddress>>(Url));
+
+        var saved = await (await client.PostJsonAsync(Url, new { lat = 28.6010, lng = 77.2290, address = "  12, Sujan Singh Park " }))
+            .ReadAsync<CustomerAddress>(HttpStatusCode.Created);
+
+        // The area is the nearest restaurant's (Khan Market): the pin comes with no place name.
+        var home = new CustomerAddress("Home", "12, Sujan Singh Park", "Khan Market", new Position(28.6010, 77.2290));
+        Assert.Equal(home, saved);
+        Assert.Equal([home], await client.GetJsonAsync<List<CustomerAddress>>(Url));
+
+        var moved = await (await client.PostJsonAsync(Url, new { lat = 28.5990, lng = 77.2250, address = "4, Golf Links" }))
+            .ReadAsync<CustomerAddress>(HttpStatusCode.Created);
+        Assert.Equal([moved], await client.GetJsonAsync<List<CustomerAddress>>(Url));
+    }
+
+    [Fact]
+    public async Task A_home_no_restaurant_delivers_to_or_without_a_street_is_refused()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.None);
+        await new World(app).RestaurantAsync();
+        var client = await NewCustomerAsync(app);
+
+        // About 16 km from the only restaurant: past the 8 km a drop may be from it.
+        await (await client.PostJsonAsync(Url, new { lat = 28.70, lng = 77.10, address = "House 3, Rohini" }))
+            .AssertProblemAsync(HttpStatusCode.BadRequest, "outside_delivery_area");
+        await (await client.PostJsonAsync(Url, new { lat = 28.6010, lng = 77.2290, address = "   " }))
+            .AssertProblemAsync(HttpStatusCode.BadRequest);
+
+        Assert.Empty(await client.GetJsonAsync<List<CustomerAddress>>(Url));
+    }
+
+    [Fact]
+    public async Task Only_a_customer_account_can_save_a_home()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.DemoCity);
+        var body = new { lat = 28.6010, lng = 77.2290, address = "12, Sujan Singh Park" };
+        var demo = await (await app.Client().PostJsonAsync("/api/v1/auth/demo", new { role = Role.Customer })).ReadAsync<Session>();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.Client().PostJsonAsync(Url, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.Dispatcher().PostJsonAsync(Url, body)).StatusCode);
+        // The demo customer is everyone's: a visitor can't move her home for the next one.
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.Client(demo.Token).PostJsonAsync(Url, body)).StatusCode);
+        Assert.Equal("B-14, Lajpat Nagar II", Assert.Single(await app.Client(demo.Token).GetJsonAsync<List<CustomerAddress>>(Url)).Address);
+    }
+
+    private static async Task<HttpClient> NewCustomerAsync(TestApp app)
+    {
+        var session = await (await app.Client().PostJsonAsync("/api/v1/auth/register", new { name = "Rahul Mehta", email = "rahul@example.com", password = "a long password" }))
+            .ReadAsync<Session>(HttpStatusCode.Created);
+        return app.Client(session.Token);
     }
 }

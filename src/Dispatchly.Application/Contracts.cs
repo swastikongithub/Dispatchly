@@ -168,6 +168,12 @@ public sealed record RestaurantPin(int Id, string Name, string Area, Position Lo
 /// <summary>A saved delivery address ("Home"): where the order page starts and drops the pin.</summary>
 public sealed record CustomerAddress(string Label, string Address, string Area, Position Location);
 
+/// <summary>Where a customer lives: the pin on their door and the house and street they type.</summary>
+public sealed record SaveHomeRequest(
+    [Range(-90, 90)] double Lat,
+    [Range(-180, 180)] double Lng,
+    [Required, StringLength(200, MinimumLength = 1)] string Address);
+
 // ---- Rider app ------------------------------------------------------------------------------
 
 /// <summary>Everything the rider app shows: the rider's day and their current task, if any.</summary>
