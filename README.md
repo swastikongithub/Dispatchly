@@ -40,7 +40,7 @@ Prerequisites: .NET 10 SDK, Node 24, Docker.
    ```bash
    dotnet user-secrets --project src/Dispatchly.Api set "Accounts:Dispatcher:Email"    "<email>"
    dotnet user-secrets --project src/Dispatchly.Api set "Accounts:Dispatcher:Password" "<password, 8+ characters>"
-   dotnet user-secrets --project src/Dispatchly.Api set "Google:ClientId"              "<id>.apps.googleusercontent.com"
+   dotnet user-secrets --project src/Dispatchly.Api set "Google:ClientId"              "<the whole client ID>"
    dotnet user-secrets --project src/Dispatchly.Api set "Google:ClientSecret"          "<secret>"
    ```
 
