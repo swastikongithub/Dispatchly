@@ -46,7 +46,8 @@ const SKELETON_ROWS = 6;
 /**
  * Order placement `/order` (PLAN.md §5.5, built from the system for approval): the light map
  * with a bottom sheet that walks the customer through picking a restaurant, setting the drop pin
- * on their saved address and placing the order, which opens its tracking page.
+ * on their saved address and placing the order, which opens its tracking page. A customer with
+ * no address yet (a new account) first puts the pin on their door and saves it as Home.
  */
 @Component({
   selector: 'app-order-page',
@@ -96,6 +97,11 @@ export class OrderPage {
   /** What the customer types when there's no number yet; it's saved before the order goes. */
   protected readonly newPhone = signal('');
   protected readonly phoneError = signal<string | null>(null);
+  /** The house and street a new customer types in the address step. */
+  protected readonly newAddress = signal('');
+  protected readonly addressError = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly saveFailed = signal<string | null>(null);
 
   protected readonly selected = computed(
     () => this.restaurants().find((r) => r.id === this.selectedId()) ?? null,
@@ -158,7 +164,7 @@ export class OrderPage {
     void this.load();
   }
 
-  /** The saved address, then the restaurants nearest to it. */
+  /** The saved address, then the restaurants nearest to it; without one, the address step. */
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.failed.set(false);
@@ -169,8 +175,12 @@ export class OrderPage {
         // Unknown: the order goes, and the server says if a number is needed.
         () => undefined,
       );
-      const [address] = await firstValueFrom(this.api.get('/api/v1/customer/addresses'));
-      if (!address) throw new Error('No saved address.');
+      const address =
+        this.address() ?? (await firstValueFrom(this.api.get('/api/v1/customer/addresses')))[0];
+      if (!address) {
+        this.go('address');
+        return;
+      }
       this.address.set(address);
       const near = `${address.location.lat},${address.location.lng}`;
       this.restaurants.set(
@@ -193,6 +203,34 @@ export class OrderPage {
   protected pick(id: number): void {
     const restaurant = this.restaurants().find((r) => r.id === id);
     if (restaurant) this.choose(restaurant);
+  }
+
+  /** Saves the pin and the house and street as Home, then finds the restaurants near it. */
+  protected async saveAddress(): Promise<void> {
+    const pin = this.orderMap().pin();
+    const address = this.newAddress().trim();
+    if (!pin || this.saving()) return;
+    if (!address) {
+      this.addressError.set('Add your house and street.');
+      return;
+    }
+    this.saving.set(true);
+    this.saveFailed.set(null);
+    try {
+      const body = { lat: pin[1], lng: pin[0], address };
+      this.address.set(await firstValueFrom(this.api.post('/api/v1/customer/addresses', { body })));
+    } catch (error) {
+      this.saveFailed.set(
+        problemOf(error)?.code === 'outside_delivery_area'
+          ? 'No restaurant delivers there yet. Check the pin is on your door.'
+          : 'Couldn’t save the address. Try again.',
+      );
+      return;
+    } finally {
+      this.saving.set(false);
+    }
+    this.go('restaurant');
+    void this.load();
   }
 
   protected confirmDrop(): void {
@@ -266,8 +304,8 @@ export class OrderPage {
   private go(step: OrderStep): void {
     this.step.set(step);
     this.placeFailed.set(false);
-    // The list opens halfway so the map shows the pins; the pin step leaves the map to the pin;
+    // The list opens halfway so the map shows the pins; the pin steps leave the map to the pin;
     // the summary opens fully, as it's what's being read.
-    this.sheetSnap.set(step === 'restaurant' ? 'half' : step === 'drop' ? 'peek' : 'full');
+    this.sheetSnap.set(step === 'restaurant' ? 'half' : step === 'summary' ? 'full' : 'peek');
   }
 }

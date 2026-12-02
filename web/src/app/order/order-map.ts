@@ -23,11 +23,13 @@ import { tokens } from '../tokens';
 import { prefersReducedMotion } from '../ui/motion';
 import { clampPin, type Address, type Restaurant } from './order-flow';
 
-export type OrderStep = 'restaurant' | 'drop' | 'summary';
+export type OrderStep = 'address' | 'restaurant' | 'drop' | 'summary';
 
 const CAMERA = parseFloat(tokens.motion.duration.camera);
 /** Close enough to put the pin on a door: a few streets across. */
 const PIN_ZOOM = 16;
+/** Where a new customer starts looking for their door: street names, a neighbourhood across. */
+const ADDRESS_ZOOM = 14;
 /** Framing a few places never zooms in past this. */
 const FIT_MAX_ZOOM = 15;
 /**
@@ -47,7 +49,8 @@ const FIT_MARGIN = Math.round(
  * The order page's light map (PLAN.md §5.5): the restaurants near the saved address as ink pins,
  * the address as the Home pin, and the chosen restaurant's name pill. Drawn as GeoJSON layers with
  * the tracking markers. In the drop step the Home pin stays in the middle of the visible map and
- * the map moves under it, kept within `PIN_RADIUS` of the address.
+ * the map moves under it, kept within `PIN_RADIUS` of the address. In the address step, before
+ * there's an address, the Home pin is simply the middle of the visible map.
  */
 @Component({
   selector: 'app-order-map',
@@ -87,7 +90,7 @@ export class OrderMap {
 
   /** A restaurant's pin was clicked. */
   readonly pick = output<number>();
-  /** Where the drop pin is: the saved address, or where it was moved to. */
+  /** Where the drop pin is: the saved address, or where it was moved to (or the address step's). */
   readonly pin = signal<LngLat | null>(null);
 
   protected readonly start = centralDelhi;
@@ -165,6 +168,11 @@ export class OrderMap {
   private readonly follow = (event: MapLibreEvent<unknown> & { originalEvent?: unknown }) => {
     // The customer moved the map: it stays where they put it.
     if (event.originalEvent) this.framed = false;
+    if (this.step() === 'address' && this.map) {
+      const { lng, lat } = this.map.getCenter();
+      this.pin.set([lng, lat]);
+      return;
+    }
     if (this.step() !== 'drop' || !this.map || !(event.originalEvent || this.gliding)) return;
     const { lng, lat } = this.map.getCenter();
     this.pin.set([lng, lat]);
@@ -199,7 +207,13 @@ export class OrderMap {
     const padding = this.padding();
     const home = this.pin() ?? (address ? lngLat(address.location) : null);
     let camera: { center: LngLat | LngLatLike; zoom: number } | undefined;
-    if (step === 'drop') {
+    if (step === 'address') {
+      // Close enough to find home, wherever the map is.
+      const { lng, lat } = map.getCenter();
+      const center: LngLat = this.pin() ?? [lng, lat];
+      this.pin.set(center);
+      camera = { center, zoom: Math.max(map.getZoom(), ADDRESS_ZOOM) };
+    } else if (step === 'drop') {
       if (home) camera = { center: home, zoom: PIN_ZOOM };
     } else {
       const points: LngLat[] = [
@@ -245,8 +259,9 @@ export class OrderMap {
 
   /**
    * New room around the map (the sheet moved). While the camera is where the step put it, it
-   * frames the step again in the new room; in the drop step the pin stays in the middle of
-   * what's visible; otherwise the map stays put on screen and only the centre it keeps moves.
+   * frames the step again in the new room; in the address and drop steps the pin stays in the
+   * middle of what's visible; otherwise the map stays put on screen and only the centre it keeps
+   * moves.
    */
   private pad(padding: Required<PaddingOptions>): void {
     const map = this.map!;
@@ -255,7 +270,7 @@ export class OrderMap {
       return;
     }
     const pin = this.pin();
-    if (this.step() === 'drop' && pin) {
+    if ((this.step() === 'drop' || this.step() === 'address') && pin) {
       map.jumpTo({ center: pin, padding });
       return;
     }
@@ -285,11 +300,11 @@ export class OrderMap {
         ...(r.id === selected?.id || r.id === hovered ? { label: r.name } : {}),
       },
     }));
-    if (address && pin) {
+    if (pin && (address || step === 'address')) {
       features.push({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: pin },
-        properties: { kind: 'home', label: address.label },
+        properties: { kind: 'home', label: address?.label ?? 'Home' },
       });
     }
     return { type: 'FeatureCollection', features };

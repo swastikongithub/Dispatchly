@@ -36,6 +36,41 @@
 
 <ng-template #content>
   @switch (step()) {
+    @case ('address') {
+      <header class="head">
+        <h1 class="title">Where should we deliver?</h1>
+        <p class="sub">Move the map to put the pin on your door.</p>
+      </header>
+      <div class="place" uiSheetPeek>
+        <div class="field themed">
+          <label for="order-address">House and street</label>
+          <div class="control">
+            <input
+              #addressField
+              id="order-address"
+              type="text"
+              autocomplete="address-line1"
+              maxlength="200"
+              [value]="newAddress()"
+              [attr.aria-invalid]="addressError() ? true : null"
+              aria-describedby="order-address-message"
+              (input)="newAddress.set(addressField.value); addressError.set(null)"
+              (keydown.enter)="saveAddress()"
+            />
+          </div>
+          <p id="order-address-message" class="message" [class.error]="!!addressError()">
+            {{ addressError() ?? 'We save it as Home for your next order.' }}
+          </p>
+        </div>
+        <button type="button" uiButton class="wide" [loading]="saving()" (click)="saveAddress()">
+          {{ saving() ? 'Saving…' : 'Save address' }}
+        </button>
+        @if (saveFailed(); as message) {
+          <p class="failed" role="alert">{{ message }}</p>
+        }
+      </div>
+    }
+
     @case ('restaurant') {
       <header class="head" uiSheetPeek>
         <h1 class="title">Restaurants near you</h1>
