@@ -13,12 +13,12 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideChevronDown, LucideMessageCircle } from '@lucide/angular';
+import { AccountMenu } from '../account/account-menu';
 import type { SupportChat } from '../core/support/support-thread';
 import { AuthSession } from '../core/auth/auth-session';
 import { LiveHub, type HubState } from '../core/live/live-hub';
 import { tokens } from '../tokens';
 import {
-  Avatar,
   BottomSheet,
   Button,
   Legend,
@@ -28,6 +28,7 @@ import {
   type LegendItem,
   type SheetSnap,
 } from '../ui';
+import { AddRider } from './add-rider';
 import { DispatchStore, type LiveStats, type RidersBatch } from './dispatch-store';
 import { LiveMap } from './live-map';
 import { OrdersPanel } from './orders-panel';
@@ -56,7 +57,8 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
 @Component({
   selector: 'app-dispatch-page',
   imports: [
-    Avatar,
+    AccountMenu,
+    AddRider,
     BottomSheet,
     Button,
     Legend,
@@ -105,6 +107,7 @@ export class DispatchPage {
   private readonly injector = inject(Injector);
 
   protected readonly supportOpen = signal(false);
+  protected readonly addRiderOpen = signal(false);
   protected readonly supportLabel = computed(() => {
     const waiting = this.inbox.waiting();
     return waiting > 0 ? `Support, ${waiting} need a reply` : 'Support';
@@ -137,7 +140,6 @@ export class DispatchPage {
 
   protected readonly loading = computed(() => this.store.phase() === 'loading');
   protected readonly stats = computed<LiveStats | null>(() => this.store.stats());
-  protected readonly account = computed(() => this.session.current()?.name ?? 'Dispatcher');
   protected readonly hasSelection = computed(() => this.store.selection()?.riderId != null);
   protected readonly averageDelivery = computed(() => {
     const minutes = this.stats()?.averageDeliveryMinutes;
@@ -295,6 +297,7 @@ export class DispatchPage {
       this.closeSupport(true);
       return;
     }
+    this.addRiderOpen.set(false);
     this.supportOpen.set(true);
     afterNextRender(
       () => {
@@ -314,6 +317,22 @@ export class DispatchPage {
     const inside = active === document.body || this.supportPanel()?.nativeElement.contains(active);
     this.supportOpen.set(false);
     if (restoreFocus && inside) this.supportButton().nativeElement.focus();
+  }
+
+  /** From the account menu: Add rider opens where Support does, so Support closes. */
+  protected openAddRider(): void {
+    this.closeSupport(false);
+    this.addRiderOpen.set(true);
+    afterNextRender(() => this.host.querySelector<HTMLElement>('app-add-rider input')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Esc or Cancel: focus goes back to the account button. */
+  protected closeAddRider(): void {
+    if (!this.addRiderOpen()) return;
+    this.addRiderOpen.set(false);
+    this.host.querySelector<HTMLElement>('app-account-menu button')?.focus();
   }
 
   protected showOrder(code: string): void {
@@ -342,7 +361,10 @@ export class DispatchPage {
     const onMap = !!target?.closest('.maplibregl-canvas-container, .maplibregl-canvas');
     switch (event.key) {
       case 'Escape':
-        if (this.supportOpen()) {
+        if (this.addRiderOpen()) {
+          event.preventDefault();
+          this.closeAddRider();
+        } else if (this.supportOpen()) {
           event.preventDefault();
           this.closeSupport(true);
         } else if (this.store.selection()) {

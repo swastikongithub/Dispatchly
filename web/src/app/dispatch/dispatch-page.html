@@ -63,14 +63,12 @@
         <span class="count">{{ waiting }}</span>
       }
     </button>
-    <button
-      type="button"
-      uiAvatar
-      size="button"
+    <app-account-menu
       class="account"
-      [name]="account()"
-      [attr.aria-label]="'Account: ' + account() + ', dispatcher'"
-    ></button>
+      [dashboard]="true"
+      [style.--panel-top.px]="panelTop()"
+      (addRider)="openAddRider()"
+    />
   </header>
 
   @if (!sheet()) {
@@ -88,6 +86,10 @@
         />
       }
     </div>
+  }
+
+  @if (addRiderOpen()) {
+    <app-add-rider [style.--panel-top.px]="panelTop()" (closed)="closeAddRider()" />
   }
 
   @if (supportOpen()) {
