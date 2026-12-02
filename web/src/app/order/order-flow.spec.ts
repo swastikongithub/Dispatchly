@@ -3,11 +3,15 @@ import {
   clampPin,
   itemCount,
   itemsLabel,
+  liveOrderLine,
+  ordersProgress,
+  ordersProgressLabel,
   placeRequest,
   rupees,
   totalPaise,
   withQuantity,
   type Address,
+  type LiveOrder,
   type Restaurant,
 } from './order-flow';
 
@@ -73,6 +77,38 @@ describe('wording', () => {
   it('counts items as the tracking summary does', () => {
     expect(itemsLabel(1)).toBe('1 item');
     expect(itemsLabel(2)).toBe('2 items');
+  });
+
+  it('says when an order under way arrives, or that it’s finding a rider', () => {
+    const order = {
+      code: 'DL-4823',
+      status: 'Assigned',
+      estimatedDeliveryAt: '2026-12-02T15:12:00Z',
+    } as Parameters<typeof liveOrderLine>[0];
+    expect(liveOrderLine(order)).toBe('Order #DL-4823 · Arriving at 8:42 PM');
+    expect(liveOrderLine({ ...order, status: 'Searching' })).toBe(
+      'Order #DL-4823 · Finding the nearest rider…',
+    );
+  });
+
+  it('measures how far the orders have come, on average, from placing to their time', () => {
+    const order = (code: string, createdAt: string, estimatedDeliveryAt: string) =>
+      ({ code, status: 'Assigned', createdAt, estimatedDeliveryAt }) as LiveOrder;
+    const now = Date.parse('2026-12-02T15:00:00Z');
+    const halfway = order('DL-4823', '2026-12-02T14:40:00Z', '2026-12-02T15:20:00Z');
+    const justPlaced = order('DL-4824', '2026-12-02T15:00:00Z', '2026-12-02T15:30:00Z');
+    const late = order('DL-4825', '2026-12-02T14:00:00Z', '2026-12-02T14:30:00Z');
+
+    expect(ordersProgress([], now)).toBe(0);
+    expect(ordersProgress([halfway], now)).toBe(0.5);
+    expect(ordersProgress([halfway, justPlaced], now)).toBe(0.25);
+    expect(ordersProgress([late], now)).toBe(1);
+    expect(ordersProgressLabel([halfway], 0.5)).toBe(
+      'Order #DL-4823 · Arriving at 8:50 PM · 50% of the way',
+    );
+    expect(ordersProgressLabel([halfway, justPlaced], 0.25)).toBe(
+      '2 orders on the way · 25% of the way, on average',
+    );
   });
 });
 

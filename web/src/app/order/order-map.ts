@@ -23,7 +23,11 @@ import { tokens } from '../tokens';
 import { prefersReducedMotion } from '../ui/motion';
 import { clampPin, type Address, type Restaurant } from './order-flow';
 
-export type OrderStep = 'address' | 'restaurant' | 'drop' | 'summary';
+/**
+ * What the map is showing: the saved addresses to pick from, one being added or moved (the pin in
+ * the middle), the restaurants near the address, the drop pin, or the order.
+ */
+export type OrderStep = 'addresses' | 'address' | 'restaurant' | 'drop' | 'summary';
 
 const CAMERA = parseFloat(tokens.motion.duration.camera);
 /** Close enough to put the pin on a door: a few streets across. */
@@ -87,6 +91,10 @@ export class OrderMap {
   readonly hovered = input<number | null>(null);
   /** Room the sheet or panel and the top bar take, so the camera frames the visible map. */
   readonly padding = input<Required<PaddingOptions>>({ top: 0, right: 0, bottom: 0, left: 0 });
+  /** Every saved address, pinned with its name in the addresses step. */
+  readonly saved = input<readonly Address[]>([]);
+  /** The name the address being added will be saved as, on its pin. */
+  readonly naming = input<string | null>(null);
 
   /** A restaurant's pin was clicked. */
   readonly pick = output<number>();
@@ -99,16 +107,29 @@ export class OrderMap {
   private readonly reducedMotion = prefersReducedMotion();
   private map?: MapLibreMap;
   private readonly loaded = signal(false);
+  /** The address the pin was put on, to see when another one is chosen. */
+  private pinnedTo: Address | null = null;
+  /** Where `moveTo` is taking the address step's pin, until the customer moves the map. */
+  private target: LngLat | null = null;
+  private lastStep: OrderStep | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => this.map?.off('move', this.follow).off('moveend', this.keepNear));
 
-    // The pin starts on the saved address.
+    // The pin starts on the saved address, and moves to another one when it's chosen.
     effect(() => {
       const address = this.address();
       untracked(() => {
-        if (address && !this.pin()) this.pin.set(lngLat(address.location));
+        if (!address) return;
+        const before = this.pinnedTo;
+        const moved =
+          !!before &&
+          (before.label !== address.label ||
+            before.location.lat !== address.location.lat ||
+            before.location.lng !== address.location.lng);
+        if (!this.pin() || moved) this.pin.set(lngLat(address.location));
+        this.pinnedTo = address;
       });
     });
 
@@ -122,6 +143,8 @@ export class OrderMap {
         this.hovered(),
         this.address(),
         this.pin(),
+        this.saved(),
+        this.naming(),
       );
       untracked(() => setMarkerData(this.map!, { places: data }));
     });
@@ -129,11 +152,21 @@ export class OrderMap {
     // Each step frames what it's about, again when what it's about arrives.
     effect(() => {
       if (!this.loaded()) return;
-      this.step();
+      const step = this.step();
       this.restaurants();
       this.selected();
       this.address();
-      untracked(() => this.frame());
+      this.saved();
+      untracked(() => {
+        // Leaving an address unsaved: the pin goes back on the one being delivered to.
+        if (this.lastStep === 'address' && step !== 'address') {
+          this.target = null;
+          const address = this.address();
+          if (address) this.pin.set(lngLat(address.location));
+        }
+        this.lastStep = step;
+        this.frame();
+      });
     });
 
     effect(() => {
@@ -161,13 +194,26 @@ export class OrderMap {
   }
 
   /**
+   * Takes the address step's pin to `point` (a place picked from the search): the map flies there,
+   * close enough to see the door, and the pin in its middle lands on it.
+   */
+  moveTo(point: LngLat): void {
+    this.target = point;
+    this.pin.set(point);
+    if (this.map && this.step() === 'address') this.frame();
+  }
+
+  /**
    * In the drop step, the pin is wherever the middle of the visible map is while the customer
    * moves the map (or it glides back near the address). The flight into the step doesn't take
    * the pin along: it flies to the pin.
    */
   private readonly follow = (event: MapLibreEvent<unknown> & { originalEvent?: unknown }) => {
     // The customer moved the map: it stays where they put it.
-    if (event.originalEvent) this.framed = false;
+    if (event.originalEvent) {
+      this.framed = false;
+      this.target = null;
+    }
     if (this.step() === 'address' && this.map) {
       const { lng, lat } = this.map.getCenter();
       this.pin.set([lng, lat]);
@@ -208,22 +254,28 @@ export class OrderMap {
     const home = this.pin() ?? (address ? lngLat(address.location) : null);
     let camera: { center: LngLat | LngLatLike; zoom: number } | undefined;
     if (step === 'address') {
-      // Close enough to find home, wherever the map is.
+      // Close enough to find home, wherever the map is; at a picked place, to see its door.
       const { lng, lat } = map.getCenter();
-      const center: LngLat = this.pin() ?? [lng, lat];
+      const center: LngLat = this.target ?? this.pin() ?? [lng, lat];
       this.pin.set(center);
-      camera = { center, zoom: Math.max(map.getZoom(), ADDRESS_ZOOM) };
+      camera = {
+        center,
+        zoom: Math.max(map.getZoom(), this.target ? PIN_ZOOM : ADDRESS_ZOOM),
+      };
     } else if (step === 'drop') {
       if (home) camera = { center: home, zoom: PIN_ZOOM };
     } else {
-      const points: LngLat[] = [
-        ...(step === 'summary'
-          ? selected
-            ? [lngLat(selected.location)]
-            : []
-          : this.restaurants().map((r) => lngLat(r.location))),
-        ...(home ? [home] : []),
-      ];
+      const points: LngLat[] =
+        step === 'addresses'
+          ? this.saved().map((a) => lngLat(a.location))
+          : [
+              ...(step === 'summary'
+                ? selected
+                  ? [lngLat(selected.location)]
+                  : []
+                : this.restaurants().map((r) => lngLat(r.location))),
+              ...(home ? [home] : []),
+            ];
       if (points.length > 0) {
         const bounds: LngLatBoundsLike = [
           [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))],
@@ -289,7 +341,19 @@ export class OrderMap {
     hovered: number | null,
     address: Address | null,
     pin: LngLat | null,
+    saved: readonly Address[],
+    naming: string | null,
   ): FeatureCollection {
+    if (step === 'addresses') {
+      return {
+        type: 'FeatureCollection',
+        features: saved.map((a) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: lngLat(a.location) },
+          properties: { kind: 'home', label: a.label },
+        })),
+      };
+    }
     const shown = step === 'restaurant' ? restaurants : selected ? [selected] : [];
     const features: Feature<Point>[] = shown.map((r) => ({
       type: 'Feature',
@@ -304,7 +368,10 @@ export class OrderMap {
       features.push({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: pin },
-        properties: { kind: 'home', label: address?.label ?? 'Home' },
+        properties: {
+          kind: 'home',
+          label: (step === 'address' ? naming : null) ?? address?.label ?? 'Home',
+        },
       });
     }
     return { type: 'FeatureCollection', features };

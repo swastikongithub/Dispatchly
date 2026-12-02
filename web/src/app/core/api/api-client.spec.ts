@@ -53,6 +53,15 @@ describe('ApiClient', () => {
     reassign.flush({});
   });
 
+  it('deletes, with the path filled in', () => {
+    api.delete('/api/v1/customer/addresses/{label}', { path: { label: 'Mum & Dad' } }).subscribe();
+
+    const request = http.expectOne('/api/v1/customer/addresses/Mum%20%26%20Dad');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.body).toBeNull();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('types every call from the contract', () => {
     // Checked when the tests compile; never run.
     const calls = () => {
