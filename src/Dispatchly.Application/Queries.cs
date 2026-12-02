@@ -25,6 +25,13 @@ public sealed class CustomerQueries(IDispatchReader reader)
             ?? throw new NotFoundException($"Customer {customerId} not found.");
         return [.. customer.SavedAddresses.Select(a => new CustomerAddress(a.Label, a.Address, a.Area, new Position(a.Lat, a.Lng)))];
     }
+
+    /// <summary>The customer's orders still under way (not delivered or cancelled), newest first.</summary>
+    public async Task<IReadOnlyList<OrderSummary>> ActiveOrdersAsync(int customerId, CancellationToken ct)
+    {
+        var orders = await reader.CustomerActiveOrdersAsync(customerId, ct);
+        return [.. orders.Select(o => o.ToSummary())];
+    }
 }
 
 public sealed class StatsQueries(IDispatchReader reader, DispatchPolicy policy, TimeProvider clock)

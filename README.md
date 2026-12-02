@@ -97,6 +97,7 @@ curl -s -X POST localhost:5080/api/v1/auth/demo -H 'Content-Type: application/js
 | GET    | `/api/v1/customer/addresses`         | customer             | The customer's saved addresses in the order saved; the order page starts at the first                   |
 | POST   | `/api/v1/customer/addresses`         | customer account     | Save an address as Home, Work or a name, where a restaurant delivers (else 400 `outside_delivery_area`) |
 | DELETE | `/api/v1/customer/addresses/{label}` | customer account     | Delete the address saved under that name                                                                |
+| GET    | `/api/v1/customer/orders`            | customer             | The customer's orders still under way (not delivered or cancelled), newest first                        |
 | GET    | `/api/v1/places?q=&near=lat,lng`     | customer             | Places in Delhi matching what's typed, nearest first (OpenStreetMap, via Photon)                        |
 | GET    | `/api/v1/stats/live`                 | dispatcher           | Riders online, free and on a delivery, active orders, average delivery and more                         |
 | GET    | `/api/v1/live/snapshot`              | dispatcher           | The dashboard's first paint: riders on shift, the order queue and the stats                             |

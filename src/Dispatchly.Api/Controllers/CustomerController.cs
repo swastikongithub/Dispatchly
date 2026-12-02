@@ -19,6 +19,15 @@ public sealed class CustomerController(CustomerQueries customers, CustomerServic
         customers.AddressesAsync(User.CustomerId(), ct);
 
     /// <summary>
+    /// The signed-in customer's orders still under way (not delivered or cancelled), newest first:
+    /// the order page links back to tracking them.
+    /// </summary>
+    [HttpGet("orders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<OrderSummary>> ActiveOrders(CancellationToken ct) =>
+        customers.ActiveOrdersAsync(User.CustomerId(), ct);
+
+    /// <summary>
     /// A customer saves an address under a name ("Home", "Work" or their own), in place of the one
     /// they have by that name (in any case); a new one goes last, up to 10 (else 400
     /// <c>too_many_addresses</c>). A restaurant must deliver there (else 400
