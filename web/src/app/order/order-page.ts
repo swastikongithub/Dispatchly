@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -77,6 +78,8 @@ export class OrderPage {
   private readonly location = inject(Location);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   private readonly sheetRef = viewChild(BottomSheet);
+  /** `?restaurant=` from the home page: that restaurant opens once the list is in. */
+  readonly restaurant = input<string>();
 
   protected readonly panel = signal(matchMedia(PANEL_LAYOUT).matches);
   protected readonly step = signal<OrderStep>('restaurant');
@@ -186,6 +189,9 @@ export class OrderPage {
       this.restaurants.set(
         await firstValueFrom(this.api.get('/api/v1/restaurants', { query: { near } })),
       );
+      if (this.step() === 'restaurant' && this.selectedId() === null) {
+        this.pick(Number(this.restaurant()));
+      }
     } catch {
       this.failed.set(true);
     } finally {

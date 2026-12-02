@@ -107,7 +107,7 @@ describe('AuthSession', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/signin?next=%2Fdispatch'));
   });
 
-  it('signs out of the account and the tab’s demo, back to the landing page', async () => {
+  it('signs out of the account and the tab’s demo, to the home page', async () => {
     localStorage.setItem('dispatchly.account', JSON.stringify(session()));
     sessionStorage.setItem('dispatchly.session', JSON.stringify(session({ demo: true })));
     const auth = setup();
@@ -118,7 +118,7 @@ describe('AuthSession', () => {
     expect(auth.current()).toBeNull();
     expect(localStorage.getItem('dispatchly.account')).toBeNull();
     expect(sessionStorage.getItem('dispatchly.session')).toBeNull();
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/home'));
   });
 
   it('lets only the role in, and sends anyone else to sign in first', () => {

@@ -1,0 +1,53 @@
+/*
+ * The home page (PLAN.md §5.5): the order page's map, top bar and sheet (order-page.css), with
+ * the wordmark and Sign in / Sign up floating like tracking's buttons. Values from the tokens.
+ */
+
+/* As tall as the floating buttons beside them. */
+.pill,
+.tall {
+  box-sizing: border-box;
+  height: var(--spacing-floating-button);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--spacing-16);
+  background: var(--ui-surface-floating);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--ui-floating-shadow);
+  color: var(--ui-text-primary);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--duration-instant) var(--ease-standard);
+}
+.pill:active {
+  transform: scale(var(--scale-press));
+}
+.brand {
+  padding: 0 var(--spacing-14);
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+/* A menu to read: name, then price. */
+.item:last-child {
+  border-bottom: 0;
+}
+.place {
+  margin-top: var(--spacing-8);
+}
+.centred {
+  text-align: center;
+}
+.centred a {
+  color: var(--ui-text-primary);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-3);
+}
