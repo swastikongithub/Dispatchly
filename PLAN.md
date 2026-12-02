@@ -390,6 +390,8 @@ Each screen = its design + the behaviour below. Sample values in the designs (na
 | Add rider (dispatcher, approved 2026-12-02) | A dark panel where Support opens: name, email, phone, vehicle and plate side by side, a password; then "{name} can sign in now." with Add another and Done |
 | Phone number at ordering (approved 2026-12-02) | An account without a phone number gets a phone field above "Place order"; it's saved to the account before the order goes |
 | Landing header when signed in (approved 2026-12-02) | Sign in and Sign up give way to a link to the person's own page and the account menu |
+| Home page `/home` (approved 2026-12-02) | Open to anyone, and where signing out lands: the order page's light map and panel list the restaurants near the demo customer's address; one opens its menu, and ordering from it asks a visitor to sign in first |
+| First address (approved 2026-12-02) | A new account's order page starts with "Where should we deliver?": move the map to put the pin on the door, type the house and street, Save address. It's saved as Home |
 
 **Rule:** for each of these, show screenshots at 1440 and 390 px and wait for approval before the polish pass.
 
