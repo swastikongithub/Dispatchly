@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter, type UrlTree } from '@angular/router';
+import { Router, convertToParamMap, provideRouter, type UrlTree } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 import {
@@ -10,6 +10,7 @@ import {
   authInterceptor,
   destinationFor,
   signedInAs,
+  signedOut,
   type Session,
 } from './auth-session';
 import { DemoCustomer, provideDemoCustomer } from './demo-customer';
@@ -133,6 +134,31 @@ describe('AuthSession', () => {
     expect(TestBed.inject(Router).serializeUrl(guard('Dispatcher') as UrlTree)).toBe(
       '/signin?next=%2Fdispatch',
     );
+  });
+
+  it('keeps a signed-in account off the sign-in page, but lets a demo or no one in', () => {
+    const guard = (next?: string) =>
+      TestBed.runInInjectionContext(() =>
+        signedOut({ queryParamMap: convertToParamMap(next ? { next } : {}) } as never, {} as never),
+      );
+    const url = (tree: unknown) => TestBed.inject(Router).serializeUrl(tree as UrlTree);
+
+    sessionStorage.setItem('dispatchly.session', JSON.stringify(session({ demo: true })));
+    setup();
+    expect(guard()).toBe(true);
+
+    sessionStorage.clear();
+    localStorage.setItem('dispatchly.account', JSON.stringify(session()));
+    TestBed.resetTestingModule();
+    setup();
+    expect(url(guard())).toBe('/order');
+    expect(url(guard('/track/DL-4823'))).toBe('/track/DL-4823');
+    expect(url(guard('/dispatch'))).toBe('/order');
+
+    localStorage.clear();
+    TestBed.resetTestingModule();
+    setup();
+    expect(guard()).toBe(true);
   });
 
   it('sends the token, except where a page brings its own', async () => {

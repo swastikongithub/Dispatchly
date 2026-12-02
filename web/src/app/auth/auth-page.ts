@@ -173,12 +173,17 @@ export class AuthPage {
     void this.finish(role, this.session.demo(role));
   }
 
-  /** Once signed in, back to the page that asked, or to where the role starts. */
+  /**
+   * Once signed in, back to the page that asked, or to where the role starts. It takes the sign-in
+   * page's place in the history, so Back doesn't return to signing in.
+   */
   private async finish(what: Busy, signingIn: Promise<Session>): Promise<void> {
     this.busy.set(what);
     try {
       const session = await signingIn;
-      await this.router.navigateByUrl(destinationFor(session.role, this.next()));
+      await this.router.navigateByUrl(destinationFor(session.role, this.next()), {
+        replaceUrl: true,
+      });
     } catch (error) {
       this.error.set(serverError(problemOf(error)?.code));
     } finally {

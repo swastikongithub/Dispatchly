@@ -1,5 +1,5 @@
 import { Routes, type UrlMatcher } from '@angular/router';
-import { signedInAs } from './core/auth/auth-session';
+import { signedInAs, signedOut } from './core/auth/auth-session';
 
 /**
  * `/signin` and `/signup` as one route, so switching between them keeps the page (and its map)
@@ -13,6 +13,7 @@ const authMatcher: UrlMatcher = (segments) =>
 export const routes: Routes = [
   {
     matcher: authMatcher,
+    canActivate: [signedOut],
     title: (route) =>
       route.params['mode'] === 'signup' ? 'Sign up · Dispatchly' : 'Sign in · Dispatchly',
     loadComponent: () => import('./auth/auth-page').then((m) => m.AuthPage),

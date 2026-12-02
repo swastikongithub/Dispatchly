@@ -137,6 +137,17 @@ export function signedInAs(role: Role): CanActivateFn {
     inject(Router).createUrlTree(['/signin'], { queryParams: { next: state.url } });
 }
 
+/**
+ * Keeps a signed-in account off the sign-in page: it goes to its own page instead, until it signs
+ * out. A demo session may come back, to try another role or sign in for real.
+ */
+export const signedOut: CanActivateFn = (route) => {
+  const auth = inject(AuthSession);
+  const session = auth.current();
+  if (!session || session.demo || !auth.is(session.role)) return true;
+  return inject(Router).parseUrl(destinationFor(session.role, route.queryParamMap.get('next')));
+};
+
 /** Sends the session's token with every API call, unless the call brings its own (`BEARER`). */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const own = request.context.get(BEARER);
