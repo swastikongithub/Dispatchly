@@ -386,6 +386,10 @@ Each screen = its design + the behaviour below. Sample values in the designs (na
 | Analytics `/dispatch/analytics` | Dark panels, 3–4 charts (delivery time distribution, orders per hour, rider utilisation) in token colours, no chart junk |
 | 404 / error page | Landing typography: "This page took a wrong turn." + a button home |
 | Rider drop step | Same as the pickup sheet with different fields (§5.4) |
+| Account menu (approved 2026-12-02) | The avatar in each top bar opens a small panel: name and role, a customer's phone number, a dispatcher's Add rider, Sign out. On the dashboard it opens where Support does |
+| Add rider (dispatcher, approved 2026-12-02) | A dark panel where Support opens: name, email, phone, vehicle and plate side by side, a password; then "{name} can sign in now." with Add another and Done |
+| Phone number at ordering (approved 2026-12-02) | An account without a phone number gets a phone field above "Place order"; it's saved to the account before the order goes |
+| Landing header when signed in (approved 2026-12-02) | Sign in and Sign up give way to a link to the person's own page and the account menu |
 
 **Rule:** for each of these, show screenshots at 1440 and 390 px and wait for approval before the polish pass.
 
