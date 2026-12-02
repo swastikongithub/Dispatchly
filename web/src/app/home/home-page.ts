@@ -1,34 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  afterNextRender,
-  Component,
-  computed,
-  DestroyRef,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronLeft } from '@lucide/angular';
-import type { PaddingOptions } from 'maplibre-gl';
 import { firstValueFrom } from 'rxjs';
 import { AccountMenu } from '../account/account-menu';
 import { ApiClient } from '../core/api/api-client';
 import { AuthSession, destinationFor, type Role } from '../core/auth/auth-session';
 import { DemoCustomer, provideDemoCustomer } from '../core/auth/demo-customer';
 import { km } from '../dispatch/queue';
+import { mapSheetLayout } from '../order/map-sheet-layout';
 import { OrderMap } from '../order/order-map';
 import { rupees, type Address, type Restaurant } from '../order/order-flow';
 import { RestaurantRow } from '../order/restaurant-row';
-import { tokens } from '../tokens';
-import { BottomSheet, Button, IconButton, Panel, Wordmark } from '../ui';
+import { BottomSheet, Button, IconButton, Loader, Panel } from '../ui';
+import { OrderProgress } from './order-progress';
 
-const px = (value: string) => parseFloat(value);
-/** Desktop: the sheet becomes a 400px panel floating on the left, as on the order page. */
-const PANEL_LAYOUT = `(min-width: ${tokens.layout.breakpoints.dashboardDrawer})`;
-const INSET = px(tokens.layout.phoneOverlayInset);
-const PANEL_WIDTH = px(tokens.layout.trackingDesktopSheetWidth);
 const SKELETON_ROWS = 6;
 
 /** The top bar's way back in for whoever is signed in, as on the landing header. */
@@ -52,12 +38,13 @@ const OWN_PAGE: Record<Role, string> = {
     Button,
     IconButton,
     LucideChevronLeft,
+    Loader,
     NgTemplateOutlet,
     OrderMap,
+    OrderProgress,
     Panel,
     RestaurantRow,
     RouterLink,
-    Wordmark,
   ],
   templateUrl: './home-page.html',
   styleUrls: ['../order/order-page.css', './home-page.css'],
@@ -72,7 +59,10 @@ export class HomePage {
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   private readonly sheetRef = viewChild(BottomSheet);
 
-  protected readonly panel = signal(matchMedia(PANEL_LAYOUT).matches);
+  private readonly layout = mapSheetLayout(this.topBar, this.sheetRef);
+  protected readonly panel = this.layout.panel;
+  protected readonly padding = this.layout.padding;
+  protected readonly creditBottom = this.layout.creditBottom;
   protected readonly sheetSnap = signal<'peek' | 'half' | 'full'>('half');
 
   protected readonly address = signal<Address | null>(null);
@@ -102,40 +92,7 @@ export class HomePage {
   protected readonly km = km;
   protected readonly rupees = rupees;
 
-  private readonly topBarBottom = signal(0);
-  protected readonly padding = computed<Required<PaddingOptions>>(() => {
-    const top = this.topBarBottom();
-    if (this.panel()) return { top, right: 0, bottom: 0, left: INSET + PANEL_WIDTH };
-    return { top, right: 0, bottom: this.sheetRef()?.covers() ?? 0, left: 0 };
-  });
-  private readonly screenHeight = signal(innerHeight);
-  /** The map credit rides above the sheet while there's room, as on the order page. */
-  protected readonly creditBottom = computed(() => {
-    if (this.panel()) return 0;
-    const cover = this.padding().bottom;
-    const room = this.screenHeight() - cover - this.topBarBottom();
-    return room >= px(tokens.layout.minTouchTarget) ? cover : 0;
-  });
-
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    const media = matchMedia(PANEL_LAYOUT);
-    const listener = () => this.panel.set(media.matches);
-    media.addEventListener('change', listener);
-    destroyRef.onDestroy(() => media.removeEventListener('change', listener));
-
-    const host: HTMLElement = inject(ElementRef).nativeElement;
-    afterNextRender(() => {
-      const bar = this.topBar().nativeElement;
-      const observer = new ResizeObserver(() => {
-        this.topBarBottom.set(bar.getBoundingClientRect().bottom);
-        this.screenHeight.set(host.clientHeight);
-      });
-      observer.observe(bar);
-      observer.observe(host);
-      destroyRef.onDestroy(() => observer.disconnect());
-    });
-
     void this.load();
   }
 

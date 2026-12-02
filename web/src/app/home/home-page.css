@@ -1,6 +1,6 @@
 /*
  * The home page (PLAN.md §5.5): the order page's map, top bar and sheet (order-page.css), with
- * the wordmark and Sign in / Sign up floating like tracking's buttons. Values from the tokens.
+ * Sign in / Sign up floating like tracking's buttons. Values from the tokens.
  */
 
 /* As tall as the floating buttons beside them. */
@@ -26,10 +26,9 @@
 .pill:active {
   transform: scale(var(--scale-press));
 }
-.brand {
-  padding: 0 var(--spacing-14);
-}
+/* On the right, with or without the back button on the left. */
 .account {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--spacing-8);

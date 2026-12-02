@@ -15,10 +15,10 @@
     <button type="button" uiIconButton="floating" aria-label="Back to restaurants" (click)="back()">
       <svg lucideChevronLeft aria-hidden="true"></svg>
     </button>
-  } @else {
-    <a class="pill brand" routerLink="/" aria-label="About Dispatchly">
-      <ui-wordmark />
-    </a>
+  }
+  @if (customer()) {
+    <!-- Kept while a menu is open, so going back doesn't ask for the orders again. -->
+    <app-order-progress [hidden]="!!selected()" />
   }
   <div class="account">
     @if (ownPage(); as page) {
@@ -96,18 +96,21 @@
     </header>
 
     @if (loading()) {
-      <ul class="list" aria-busy="true" aria-label="Restaurants">
-        @for (row of skeletons; track row) {
-          <li
-            appRestaurantRow
-            name="Saffron & Smoke"
-            area="Khan Market"
-            distance="0.8 km"
-            [prepMinutes]="12"
-            [loading]="true"
-          ></li>
-        }
-      </ul>
+      <div class="ui-loading">
+        <ul class="list ui-loading-room" aria-hidden="true">
+          @for (row of skeletons; track row) {
+            <li
+              appRestaurantRow
+              name="Saffron & Smoke"
+              area="Khan Market"
+              distance="0.8 km"
+              [prepMinutes]="12"
+              [loading]="true"
+            ></li>
+          }
+        </ul>
+        <ui-loader class="ui-loading-over" label="Loading restaurants" />
+      </div>
     } @else if (failed()) {
       <p class="notice" role="alert">
         Couldn’t load the restaurants.
