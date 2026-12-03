@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dispatchly.Application.Abstractions;
 using Dispatchly.Domain.Customers;
 using Dispatchly.Domain.Dispatch;
 using Dispatchly.Domain.Geo;
@@ -15,9 +16,15 @@ namespace Dispatchly.Infrastructure.Seeding;
 /// Seeds an empty database with the demo city (PLAN.md §12): ~40 restaurants, 140 riders, demo
 /// customers, a few hours of delivered orders and the canon orders from the designs (DL-4810 …
 /// DL-4823, with the hero order DL-4817). A fixed random seed makes demos repeatable; times are
-/// relative to now. Everything goes through the domain, so seeded data obeys the same rules.
+/// relative to now. Everything goes through the domain, so seeded data obeys the same rules, and
+/// orders ride the roads the route planner finds, as placed ones do.
 /// </summary>
-public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, TimeProvider clock, ILogger<DemoSeeder> logger)
+public sealed class DemoSeeder(
+    DispatchlyDbContext db,
+    DispatchPolicy policy,
+    IRoutePlanner routes,
+    TimeProvider clock,
+    ILogger<DemoSeeder> logger)
 {
     public const int RandomSeed = 4817;
     public const int RiderCount = 140;
@@ -51,8 +58,8 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
         // Ids first: order events record the rider's id.
         await db.SaveChangesAsync(ct);
 
-        var history = History(restaurants, riders, customers, now);
-        var canon = CanonOrders(restaurants, riders, customers, now);
+        var history = await HistoryAsync(restaurants, riders, customers, now, ct);
+        var canon = await CanonOrdersAsync(restaurants, riders, customers, now, ct);
         db.AddRange(history);
         db.AddRange(canon);
         await db.SaveChangesAsync(ct);
@@ -112,7 +119,8 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
     ];
 
     /// <summary>Delivered orders over the last few hours, so stats and earnings start out real.</summary>
-    private List<Order> History(List<Restaurant> restaurants, List<Rider> riders, List<Customer> customers, DateTimeOffset now)
+    private async Task<List<Order>> HistoryAsync(
+        List<Restaurant> restaurants, List<Rider> riders, List<Customer> customers, DateTimeOffset now, CancellationToken ct)
     {
         var slots = new List<DateTimeOffset>();
         for (var t = now - HistoryLength; t < now.AddMinutes(-45); t = t.AddMinutes(5))
@@ -133,19 +141,20 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
             var restaurant = restaurants[_random.Next(restaurants.Count)];
             var rider = online.FirstOrDefault(r => Free(r, placedAt) && _random.NextDouble() < 0.2)
                 ?? online.First(r => Free(r, placedAt));
-            var order = Place(number++, restaurant, customers[_random.Next(customers.Count)], RandomDropNear(restaurant), placedAt);
+            var order = await PlaceAsync(number++, restaurant, customers[_random.Next(customers.Count)], RandomDropNear(restaurant), placedAt, ct);
 
             var assignedAt = placedAt.AddSeconds(_random.Next(15, 120));
             rider.MoveTo(restaurant.Location.Move(_random.Next(360), _random.Next(200, 1_500)), null, assignedAt);
+            // Long done: a straight way to the restaurant is enough to time the pickup by.
             order.Assign(rider, _random.Next(2, 10), rider.Location.DistanceTo(restaurant.Location), policy, assignedAt);
 
             var pickedUpAt = Max(order.ReadyAt, assignedAt + policy.Travel(rider.Location.DistanceTo(restaurant.Location)))
                 .AddSeconds(_random.Next(0, 180));
             Ride(order, rider, restaurant.Location, pickedUpAt);
             order.ConfirmPickup(policy, pickedUpAt);
-            Ride(order, rider, restaurant.Location.Move(restaurant.Location.BearingTo(order.DropLocation), 200), pickedUpAt.AddMinutes(1));
+            Ride(order, rider, Polyline.PointAlong(order.Route, 200), pickedUpAt.AddMinutes(1));
 
-            var deliveredAt = pickedUpAt + policy.Travel(order.DistanceMeters) * (1 + _random.NextDouble() * 0.4);
+            var deliveredAt = pickedUpAt + order.RouteDuration * (1 + _random.NextDouble() * 0.4);
             if (deliveredAt > now.AddMinutes(-1))
             {
                 continue;
@@ -165,63 +174,83 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
     }
 
     /// <summary>The orders in the dashboard design's queue, as they stand right now.</summary>
-    private List<Order> CanonOrders(List<Restaurant> restaurants, List<Rider> riders, List<Customer> customers, DateTimeOffset now)
+    private async Task<List<Order>> CanonOrdersAsync(
+        List<Restaurant> restaurants, List<Rider> riders, List<Customer> customers, DateTimeOffset now, CancellationToken ct)
     {
         Restaurant R(string name) => restaurants.Single(r => r.Name == name);
         Rider Who(string name) => riders.Single(r => r.Name == name);
         var priya = customers.Single(c => c.Name == DemoCustomerName);
         Customer Someone() => customers[_random.Next(1, customers.Count)];
 
-        // #DL-4810: Neha is heading to Second Pour Café; the food is ready in 2 minutes.
+        // #DL-4810: Neha is 400 m from Second Pour Café along the roads; the food is ready in 2 minutes.
         var cafe = R("Second Pour Café");
         var neha = Who("Neha Gupta");
-        var dl4810 = Place(4810, cafe, Someone(), Drop("Karol Bagh", "11A Ajmal Khan Road"), now.AddMinutes(-6),
+        var dl4810 = await PlaceAsync(4810, cafe, Someone(), Drop("Karol Bagh", "11A Ajmal Khan Road"), now.AddMinutes(-6), ct,
             [OrderItem.From(cafe.Menu[0], 2), OrderItem.From(cafe.Menu[1], 1)], PaymentMethod.Online);
-        Assign(dl4810, neha, cafe.Location.Move(250, 900), freeRiders: 5, now.AddMinutes(-5));
-        Ride(dl4810, neha, cafe.Location.Move(250, 400), now);
+        await AssignAsync(dl4810, neha, cafe.Location.Move(250, 900), freeRiders: 5, now.AddMinutes(-5), ct);
+        Ride(dl4810, neha, Polyline.PointAlong(dl4810.PickupRoute, Polyline.Length(dl4810.PickupRoute) - 400), now);
 
-        // #DL-4812: Imran picked up late from Lahori Gate Kitchen and is running about 5 minutes late.
+        // #DL-4812: Imran picked up from Lahori Gate Kitchen a quarter of an hour after the food was
+        // ready and has ridden since, 900 m short of the drop: about 5 minutes late.
         var lahori = R("Lahori Gate Kitchen");
         var imran = Who("Imran Ali");
-        var dl4812 = Place(4812, lahori, Someone(), Drop("ITO", "Pragati Vihar Hostel Road"), now.AddMinutes(-33));
-        Assign(dl4812, imran, lahori.Location.Move(20, 700), freeRiders: 3, now.AddMinutes(-31));
-        PickUpAndLeave(dl4812, imran, now.AddMinutes(-14));
-        Ride(dl4812, imran, dl4812.DropLocation.Move(dl4812.DropLocation.BearingTo(lahori.Location), 900), now);
+        var (someone, ito) = (Someone(), Drop("ITO", "Pragati Vihar Hostel Road"));
+        var route = await routes.PlanAsync(lahori.Location, ito.Location, ct);
+        var pickedUpAt = now - route.Duration * Math.Max(0, 1 - 900 / route.Meters);
+        var placedAt = pickedUpAt - (policy.PromiseBuffer + TimeSpan.FromMinutes(5)) - TimeSpan.FromMinutes(lahori.PrepMinutes);
+        var dl4812 = Place(4812, lahori, someone, ito, placedAt, route);
+        await AssignAsync(dl4812, imran, lahori.Location.Move(20, 700), freeRiders: 3, placedAt.AddMinutes(2), ct);
+        PickUpAndLeave(dl4812, imran, pickedUpAt);
+        Ride(dl4812, imran, Polyline.PointAlong(dl4812.Route, dl4812.DistanceMeters - 900), now);
 
         // #DL-4815: Ritika just picked up at Kulfi & Co.
         var kulfi = R("Kulfi & Co.");
         var ritika = Who("Ritika Sharma");
-        var dl4815 = Place(4815, kulfi, Someone(), Drop("Gole Market", "Bhai Vir Singh Marg"), now.AddMinutes(-9));
-        Assign(dl4815, ritika, kulfi.Location.Move(120, 500), freeRiders: 6, now.AddMinutes(-8));
+        var dl4815 = await PlaceAsync(4815, kulfi, Someone(), Drop("Gole Market", "Bhai Vir Singh Marg"), now.AddMinutes(-9), ct);
+        await AssignAsync(dl4815, ritika, kulfi.Location.Move(120, 500), freeRiders: 6, now.AddMinutes(-8), ct);
         Ride(dl4815, ritika, kulfi.Location.Move(90, 15), now.AddMinutes(-2));
         dl4815.ConfirmPickup(policy, now.AddMinutes(-1));
 
-        // #DL-4817, the hero order: Aman is on the way to Priya's home with 3.1 km to go, code 4821.
+        // #DL-4817, the hero order: Aman is on the way to Priya's home with 3.1 km to go along the
+        // roads, code 4821.
         var saffron = R("Saffron & Smoke");
         var aman = Who("Aman Verma");
         var home = priya.SavedAddresses[0];
+        var toHome = new OrderDrop(new GeoPoint(home.Lat, home.Lng), home.Address, home.Area, home.Label);
         var dl4817 = Order.Place(
             4817,
             saffron,
             priya,
             [OrderItem.From(saffron.Menu[0], 1), OrderItem.From(saffron.Menu[1], 1)],
-            new OrderDrop(new GeoPoint(home.Lat, home.Lng), home.Address, home.Area, home.Label),
+            toHome,
             PaymentMethod.Online,
             "4821",
             policy,
-            now.AddMinutes(-17));
-        Assign(dl4817, aman, saffron.Location.Move(200, 600), freeRiders: 4, now.AddMinutes(-15));
+            now.AddMinutes(-17),
+            await routes.PlanAsync(saffron.Location, toHome.Location, ct));
+        await AssignAsync(dl4817, aman, saffron.Location.Move(200, 600), freeRiders: 4, now.AddMinutes(-15), ct);
         PickUpAndLeave(dl4817, aman, now.AddMinutes(-6));
-        var toHome = saffron.Location.BearingTo(dl4817.DropLocation);
-        Ride(dl4817, aman, saffron.Location.Move(toHome, Math.Max(0, dl4817.DistanceMeters - 3_100)), now);
+        Ride(dl4817, aman, Polyline.PointAlong(dl4817.Route, dl4817.DistanceMeters - 3_100), now);
 
         // #DL-4822 and #DL-4823 have just come in and need a rider.
-        var dl4822 = Place(4822, R("Momo Lab"), Someone(), Drop("Green Park", "S-21, Green Park Main"), now.AddSeconds(-4));
-        var dl4823 = Place(4823, R("Tiffin Theory"), Someone(), Drop("Nizamuddin East", "C-9, Nizamuddin East"), now.AddSeconds(-12));
+        var dl4822 = await PlaceAsync(4822, R("Momo Lab"), Someone(), Drop("Green Park", "S-21, Green Park Main"), now.AddSeconds(-4), ct);
+        var dl4823 = await PlaceAsync(4823, R("Tiffin Theory"), Someone(), Drop("Nizamuddin East", "C-9, Nizamuddin East"), now.AddSeconds(-12), ct);
 
         Ride(null, Who("Karan Mehta"), Near(DelhiCanon.Areas["Connaught Place"], 400), now);
         return [dl4810, dl4812, dl4815, dl4817, dl4822, dl4823];
     }
+
+    /// <summary>Places an order that rides the way the route planner finds from the restaurant to the drop.</summary>
+    private async Task<Order> PlaceAsync(
+        int number,
+        Restaurant restaurant,
+        Customer customer,
+        OrderDrop drop,
+        DateTimeOffset at,
+        CancellationToken ct,
+        OrderItem[]? items = null,
+        PaymentMethod? payment = null) =>
+        Place(number, restaurant, customer, drop, at, await routes.PlanAsync(restaurant.Location, drop.Location, ct), items, payment);
 
     private Order Place(
         int number,
@@ -229,6 +258,7 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
         Customer customer,
         OrderDrop drop,
         DateTimeOffset at,
+        RoutePlan route,
         OrderItem[]? items = null,
         PaymentMethod? payment = null)
     {
@@ -243,21 +273,22 @@ public sealed class DemoSeeder(DispatchlyDbContext db, DispatchPolicy policy, Ti
         return Order.Place(
             number, restaurant, customer, items, drop,
             payment ?? (_random.NextDouble() < 0.8 ? PaymentMethod.Online : PaymentMethod.Cash),
-            code, policy, at);
+            code, policy, at, route);
     }
 
-    private void Assign(Order order, Rider rider, GeoPoint from, int freeRiders, DateTimeOffset at)
+    /// <summary>The rider takes the order from <paramref name="from"/>, on the way the route planner finds to the restaurant.</summary>
+    private async Task AssignAsync(Order order, Rider rider, GeoPoint from, int freeRiders, DateTimeOffset at, CancellationToken ct)
     {
         rider.MoveTo(from, null, at);
-        order.Assign(rider, freeRiders, from.DistanceTo(order.Restaurant.Location), policy, at);
+        var pickup = await routes.PlanAsync(from, order.Restaurant.Location, ct);
+        order.Assign(rider, freeRiders, from.DistanceTo(order.Restaurant.Location), policy, at, pickup);
     }
 
     private void PickUpAndLeave(Order order, Rider rider, DateTimeOffset at)
     {
         Ride(order, rider, order.Restaurant.Location, at.AddMinutes(-1));
         order.ConfirmPickup(policy, at);
-        var away = order.Restaurant.Location.Move(order.Restaurant.Location.BearingTo(order.DropLocation), 200);
-        Ride(order, rider, away, at.AddMinutes(2));
+        Ride(order, rider, Polyline.PointAlong(order.Route, 200), at.AddMinutes(2));
     }
 
     private void Ride(Order? order, Rider rider, GeoPoint to, DateTimeOffset at)
