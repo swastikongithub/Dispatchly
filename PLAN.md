@@ -87,7 +87,7 @@ Dispatchly is a real-time delivery dispatch system for a simulated central Delhi
 | Database | **PostgreSQL 17 + PostGIS 3.5** (Docker image `postgis/postgis:17-3.5`) | Not plain `postgres`. PostGIS is required |
 | Real time | ASP.NET Core **SignalR** (`@microsoft/signalr` on the client) | Groups per role and per order (§3.6) |
 | Live state | Redis (official Docker image) | Latest rider positions and the pub/sub backplane |
-| Routing / ETA | OSRM (`osrm/osrm-backend`) on an OpenStreetMap extract clipped to Delhi | Phase W9. Straight-line ETA before that |
+| Routing / ETA | OSRM (`ghcr.io/project-osrm/osrm-backend`) on Geofabrik's northern India OpenStreetMap extract clipped to Delhi | Phase W9. Straight-line ETA before that, and wherever OSRM isn't running |
 | Auth | ASP.NET Core Identity + JWT bearer | Tokens, not cookie-only, so the mobile app can reuse them |
 | API docs | Built-in OpenAPI (`Microsoft.AspNetCore.OpenApi`) | Generate the TypeScript client from it |
 | Frontend | **Angular 22** (signals, zoneless, standalone components), TypeScript, Node 24 LTS | |
@@ -188,7 +188,7 @@ dispatchly/
 
 ## 3.5 Assignment algorithm (the main interview talking point)
 1. A placed order gets status `Searching`, and the UI shows "Needs rider · Searching within 1.5 km".
-2. In **one transaction**, find `Available` riders within the radius of the restaurant, ordered by distance with PostGIS KNN (`<->` on the GiST index). Lock the first free row with **`FOR UPDATE SKIP LOCKED` `LIMIT 1`**. Set the rider to `Assigned` and the order to `Assigned`, write an `OrderEvent` ("Nearest of N free riders, X km away"), and commit.
+2. In **one transaction**, find `Available` riders in the restaurant's zone (W9: its side of the Yamuna) within the radius of the restaurant, ordered by distance with PostGIS KNN (`<->` on the GiST index). Lock the first free row with **`FOR UPDATE SKIP LOCKED` `LIMIT 1`**. Set the rider to `Assigned` and the order to `Assigned`, write an `OrderEvent` ("Nearest of N free riders, X km away"), and commit.
 3. If nobody is free, a background worker retries every 5 s, widening the radius 1.5 → 3 → 5 km. The UI text tracks the current radius.
 4. Then publish over SignalR: the dispatch group, the customer's order group and the rider's group.
 5. **Proof:** an integration test fires 50 orders at the same moment against 20 free riders. No rider ends up with two orders, and every order is either assigned or searching.
@@ -557,6 +557,13 @@ These come from reviewing the approved mockups. Fix them as described. Nothing e
    - **How it works:** wide, the section holds still while the ride plays, about half a screen of scrolling a step. Over Placed, the customer's phone drops a pin and the order flies to the café; over Assigned, search rings spread from the café to the nearest free rider. A line beside the title says what follows.
    - **Section headings:** Screens has a line on the three views and a link to each; Tech specs has a line tying the stack to the live map at the top.
    - **Stats and assignment:** the stats and their note (with the live dot) are centred; the assignment map matches its column's height, with its toast centred at the bottom.
+9. **Approved during W9 (2026-12-03), for realism (§3):**
+   - **Road data:** OSRM runs from `ghcr.io/project-osrm/osrm-backend:v26.11.0-debian` with a two-wheeler profile. `tools/prepare-osrm.mjs` downloads Geofabrik's northern India extract (ODbL, git-ignored under `data/`) and clips it to Delhi with osmium in a throwaway Debian container.
+   - **Live positions:** every GPS fix goes to Redis and is live at once. The database gets a rider's position on every fix while they're on a delivery, and at most every 10 s while they're free. The 2 s tick and the snapshots read positions from Redis.
+   - **Backplane:** SignalR runs through Redis (`Microsoft.AspNetCore.SignalR.StackExchangeRedis`), so a message reaches clients on every API instance. The tick and the simulator run on one instance only.
+   - **Contract:** `OrderSummary`, `OrderDetails` and the rider's task carry an optional `pickupRoute`. `order:changed` is also sent when a rider more than 150 m off their way gets a new one. `remainingMeters` is the distance along the roads.
+   - **Zones:** two, the west bank and the east bank of the Yamuna, from OpenStreetMap's river (`tools/build-delhi-zones.mjs`). Only riders in the restaurant's zone are searched. They have no UI.
+   - **Tests:** Redis runs in a throwaway container (`Testcontainers.Redis`), as PostGIS does.
 
 ---
 

@@ -59,20 +59,22 @@ All messages go from the server to the client.
   - Messages whose payload is a REST record carry it as a second argument. Their handler takes `(payload, at)`.
 - Send times are approximate. "Every 2 s" means one message per tick for the whole group, never one per rider.
 
-| Message           | Group                | Arguments                  | When                                                                                                                                       |
-| ----------------- | -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `riders:batch`    | `dispatch`, `public` | `RidersBatch`              | Every 2 s, with every rider on shift.                                                                                                      |
-| `stats:changed`   | `dispatch`, `public` | `LiveStats`, `at`          | When any number changes. Checked every 2 s.                                                                                                |
-| `order:changed`   | `dispatch`           | `OrderSummary`, `at`       | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, or its shown ETA minute or lateness changes. |
-| `order:changed`   | `order:{code}`       | `OrderDetails`, `at`       | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled. Includes `deliveryCode`.                            |
-| `order:placed`    | `public`             | `code`, `at`               | When an order is placed: its code (a string) and nothing else about it.                                                                    |
-| `rider:position`  | `order:{code}`       | `RiderPosition`            | Every 2 s while the order has a rider.                                                                                                     |
-| `eta:changed`     | `order:{code}`       | `EtaChanged`               | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                      |
-| `task:assigned`   | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider gets a new order, by assignment or reassignment.                                                                            |
-| `task:changed`    | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                       |
-| `support:message` | `order:{code}`       | `SupportMessageView`, `at` | For each message added to the customer's support chat for the order, including the customer's own and the automatic reply.                 |
-| `support:message` | `rider:{id}`         | `SupportMessageView`, `at` | For each message added to the rider's chat with dispatch for their order, including the rider's own and the automatic reply.               |
-| `support:changed` | `dispatch`           | `SupportChat`, `at`        | For each message added to any chat, a customer's or a rider's. `lastMessage` is that message, and `party` says whose chat it is.           |
+| Message           | Group                | Arguments                  | When                                                                                                                                                                 |
+| ----------------- | -------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `riders:batch`    | `dispatch`, `public` | `RidersBatch`              | Every 2 s, with every rider on shift.                                                                                                                                |
+| `stats:changed`   | `dispatch`, `public` | `LiveStats`, `at`          | When any number changes. Checked every 2 s.                                                                                                                          |
+| `order:changed`   | `dispatch`           | `OrderSummary`, `at`       | When an order is placed, assigned, reassigned, picked up, on the way, delivered or cancelled, its shown ETA minute or lateness changes, or its rider gets a new way. |
+| `order:changed`   | `order:{code}`       | `OrderDetails`, `at`       | When the order is assigned, reassigned, picked up, on the way, delivered or cancelled, or its rider gets a new way. Includes `deliveryCode`.                         |
+| `order:placed`    | `public`             | `code`, `at`               | When an order is placed: its code (a string) and nothing else about it.                                                                                              |
+| `rider:position`  | `order:{code}`       | `RiderPosition`            | Every 2 s while the order has a rider.                                                                                                                               |
+| `eta:changed`     | `order:{code}`       | `EtaChanged`               | When the ETA moves to another minute, or lateness changes. Also sent the first time an order is seen after a restart.                                                |
+| `task:assigned`   | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider gets a new order, by assignment or reassignment.                                                                                                      |
+| `task:changed`    | `rider:{id}`         | `RiderTaskView`, `at`      | When the rider's task changes. `task` is `null` when it was delivered, reassigned away or cancelled.                                                                 |
+| `support:message` | `order:{code}`       | `SupportMessageView`, `at` | For each message added to the customer's support chat for the order, including the customer's own and the automatic reply.                                           |
+| `support:message` | `rider:{id}`         | `SupportMessageView`, `at` | For each message added to the rider's chat with dispatch for their order, including the rider's own and the automatic reply.                                         |
+| `support:changed` | `dispatch`           | `SupportChat`, `at`        | For each message added to any chat, a customer's or a rider's. `lastMessage` is that message, and `party` says whose chat it is.                                     |
+
+A rider gets a new way when they ride more than 150 m off theirs: before pickup a new `pickupRoute`, after it a new `route` (the part already ridden, then the new way). The rider app hears of it as `task:changed`.
 
 `OrderSummary`, `OrderDetails`, `RiderTaskView`, `LiveStats`, `SupportMessageView` and `SupportChat` are exactly what the REST API returns (`GET /orders`, `GET /orders/{code}`, `GET /rider/task`, `GET /stats/live`, `GET /orders/{code}/support` or `GET /orders/{code}/support/rider`, `GET /support`). The OpenAPI document has their schemas.
 
@@ -130,7 +132,7 @@ The `public` group never gets names, phone numbers, addresses or order details: 
 }
 ```
 
-- `remainingMeters` is the straight-line distance the rider still has to cover. Before pickup, that is via the restaurant.
+- `remainingMeters` is how far the rider still has to ride along the roads: what is left of their way from the point on it nearest them. Before pickup, that is via the restaurant.
 - `street` names the main road the rider is on, from OpenStreetMap: the nearest named road within 250 m, or `null` when there isn't one. The tracking page says "…and is riding down Mathura Road". The rider card in `OrderDetails` carries the same `street`.
 
 ### `eta:changed`: `EtaChanged`
@@ -158,7 +160,7 @@ A client starts from a snapshot and then applies messages on top of it. Snapshot
 
 - `GET /live/snapshot` returns:
   - every rider on shift, each with name, vehicle, plate, phone, status and `deliveriesToday` (since midnight in Delhi), plus `orderCode` when the rider is on an order
-  - the order queue, in the same order as `GET /orders`. Each `OrderSummary` carries what the map draws: `restaurantId`, `restaurantLocation`, `dropLocation` and the `route` from restaurant to drop. `order:changed` to `dispatch` carries the same fields.
+  - the order queue, in the same order as `GET /orders`. Each `OrderSummary` carries what the map draws: `restaurantId`, `restaurantLocation`, `dropLocation`, the `route` from restaurant to drop and, until pickup, the rider's `pickupRoute` to the restaurant. Both follow the roads. `order:changed` to `dispatch` carries the same fields.
   - the same stats as `GET /stats/live`
   - every restaurant (`id`, `name`, `area`, `location`), for the map's restaurant pins
 - Riders who come on shift after the snapshot appear in `riders:batch` with a position and status only. Fetch the snapshot again to get their names.
@@ -205,4 +207,5 @@ While reconnecting, keep the last state on screen with the reconnecting state fr
 - **The rider app's own position:**
   - The `rider:{id}` group gets task messages and the rider's own support chat, never positions. The rider app shows its own GPS position.
   - The rider app reports that position with `POST /rider/location`. `task:changed` brings the server's view (for example, "At restaurant" when the rider arrives).
-- **Several API instances:** with more than one API instance, add a SignalR backplane (Redis, PLAN.md §3) so a message reaches clients connected to any instance. The city simulator must run on one instance only.
+- **Positions:** riders' latest positions live in Redis, so `riders:batch`, `rider:position` and the snapshots show every rider where their last fix put them, whichever API instance it reached.
+- **Several API instances:** messages go through Redis (the SignalR backplane), so a message reaches clients connected to any instance. Run the 2 s tick (`Workers:LiveBroadcast`) and the city simulator (`Simulator:Enabled`) on one instance only. Each instance's tick reaches every client, so a second one would send every message twice, and a second simulator would add its own orders.

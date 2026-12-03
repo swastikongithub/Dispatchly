@@ -13,10 +13,21 @@ Prerequisites: .NET 10 SDK, Node 24, Docker.
    cp .env.example .env
    # edit .env: set POSTGRES_PASSWORD, and change POSTGRES_HOST_PORT
    # if something else already listens on 5432
-   docker compose up -d --wait
+   docker compose up -d --wait db redis
    ```
 
    PostgreSQL + PostGIS and Redis listen on `127.0.0.1` only.
+
+   **Road routes** (optional). Riders follow Delhi's roads when OSRM runs; without it their ways
+   are straight lines. Its data is built once, with Docker: a download of about 225 MB, clipped to
+   Delhi and kept in `data/osrm/` (git-ignored). The first build takes a few minutes:
+
+   ```bash
+   node tools/prepare-osrm.mjs
+   docker compose up -d osrm
+   ```
+
+   The road data is © OpenStreetMap contributors, under the ODbL.
 
 2. **API secrets.** The API reads its connection string and JWT signing key from
    [user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) in Development
@@ -55,8 +66,14 @@ Prerequisites: .NET 10 SDK, Node 24, Docker.
    designs (#DL-4810 to #DL-4823). Seeded times are relative to when it was seeded, so to start
    the demo afresh, reset the database with `docker compose down --volumes` and start again.
 
-   Health check: <http://localhost:5080/health>. OpenAPI document (not served in Production):
-   <http://localhost:5080/openapi/v1.json>.
+   It finds Redis at `127.0.0.1:6379` and OSRM at `http://127.0.0.1:5000/`
+   (`ConnectionStrings:Redis` and `Routing:OsrmUrl` in `appsettings.Development.json`,
+   `ConnectionStrings__Redis` and `Routing__OsrmUrl` elsewhere). Change them if you changed the
+   ports in `.env`. Its keys and channels in Redis start with `Redis:Prefix` (default
+   `dispatchly`), so deployments can share one.
+
+   Health check (the database and Redis): <http://localhost:5080/health>. OpenAPI document (not
+   served in Production): <http://localhost:5080/openapi/v1.json>.
 
 4. **Web app.**
 
@@ -119,6 +136,19 @@ changes as they happen. Its groups, messages, payloads and the reconnect rule (j
 snapshot, then apply only newer messages) are in [docs/realtime.md](docs/realtime.md). The web
 app and the mobile app both depend on it.
 
+Riders' latest positions and the hub's messages go through Redis, so several API instances can
+serve clients at once. Run the 2 s tick and the simulator on one of them only
+(`Workers:LiveBroadcast` and `Simulator:Enabled`).
+
+## Roads and zones
+
+- Orders ride road routes from OSRM (PLAN.md §3.8), and ETAs come from their ride times. A rider
+  more than 150 m off their way gets a new one. Without OSRM, ways are straight lines.
+- The city is split along the Yamuna into two zones, and an order goes only to riders on the
+  restaurant's side. They are in `src/Dispatchly.Infrastructure/Zones/delhi-zones.json`, built
+  from the same road data by `node tools/build-delhi-zones.mjs`, and brought into the database on
+  start.
+
 ## City simulator
 
 The API runs a simulator that keeps the demo city alive (PLAN.md §3.7). It acts only through the
@@ -143,7 +173,7 @@ orders every few minutes, so the landing page always has an order of hers to fol
 | `Simulator:DemoCustomerOrderEvery` | `00:05:00` | How often the demo customer orders, for the landing page. `00:00:00` turns it off                |
 | `Simulator:TickInterval`           | `00:00:02` | How often it moves the city                                                                      |
 | `Live:BatchInterval`               | `00:00:02` | How often the hub sends positions                                                                |
-| `Workers:LiveBroadcast`            | `true`     | Send positions, ETAs and stats on that tick                                                      |
+| `Workers:LiveBroadcast`            | `true`     | Send positions, ETAs and stats on that tick. On one API instance only                            |
 
 Set them in `appsettings.Development.json`, with user-secrets, or as environment variables
 (`Simulator__SpeedMultiplier=10`). The simulator never writes to the database itself, so orders
@@ -158,7 +188,8 @@ cd web && npm test -- --watch=false
 
 The API's integration tests run against a real PostGIS in a throwaway container
 ([Testcontainers](https://dotnet.testcontainers.org/)), so Docker must be running; the first run
-pulls `postgis/postgis:17-3.5`. They include the 50-concurrent-orders assignment test.
+pulls `postgis/postgis:17-3.5` and `redis:8.12-alpine`. They include the 50-concurrent-orders
+assignment test.
 
 When the API contract changes, the OpenAPI test rewrites `web/src/app/core/api/openapi.json` and
 fails. Run `npm run api` in `web/` to regenerate the client types, then commit both files. CI
