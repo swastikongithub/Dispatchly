@@ -16,10 +16,8 @@
       <svg lucideChevronLeft aria-hidden="true"></svg>
     </button>
   }
-  @if (customer()) {
-    <!-- Kept while a menu is open, so going back doesn't ask for the orders again. -->
-    <app-order-progress [hidden]="!!selected()" />
-  }
+  <!-- Kept while a menu is open, so going back doesn't ask for the orders again. -->
+  <app-order-progress [hidden]="!!selected()" [follow]="customer()" [markOnly]="markOnly()" />
   <div class="account">
     @if (ownPage(); as page) {
       <a uiButton="contrast" class="tall" [routerLink]="page.link">{{ page.label }}</a>

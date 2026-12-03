@@ -46,19 +46,62 @@ describe('OrderProgress', () => {
 
   afterEach(() => http.verify());
 
-  async function shown(orders: LiveOrder[]) {
+  /** Follows the customer's orders, which are `orders`. */
+  async function followed(orders: LiveOrder[]) {
     const fixture = TestBed.createComponent(OrderProgress);
+    fixture.componentRef.setInput('follow', true);
     fixture.detectChanges();
     const request = http.expectOne('/api/v1/customer/orders');
     expect(request.request.headers.get('Authorization')).toBe('Bearer account-token');
     request.flush(orders);
     await fixture.whenStable();
     fixture.detectChanges();
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a');
+    const pill = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a')!;
+    return { fixture, pill };
+  }
+  const shown = async (orders: LiveOrder[]) => (await followed(orders)).pill;
+
+  /** The logo at rest: the dot at the top, leading nowhere, read as the name. */
+  function expectAtRest(pill: HTMLAnchorElement) {
+    expect(pill.hasAttribute('href')).toBe(false);
+    expect(pill.hasAttribute('aria-label')).toBe(false);
+    expect(pill.hasAttribute('title')).toBe(false);
+    expect(Number(pill.style.getPropertyValue('--progress'))).toBe(0);
+    expect(pill.textContent!.trim()).toBe('Dispatchly');
   }
 
-  it('shows nothing without an order under way', async () => {
-    expect(await shown([])).toBeNull();
+  it('shows the logo at rest without an order under way', async () => {
+    expectAtRest(await shown([]));
+  });
+
+  it('shows the logo at rest to anyone else, without asking for orders', async () => {
+    const fixture = TestBed.createComponent(OrderProgress);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expectAtRest((fixture.nativeElement as HTMLElement).querySelector('a')!);
+  });
+
+  it('can show the mark without the name, still read as the name', async () => {
+    const fixture = TestBed.createComponent(OrderProgress);
+    fixture.componentRef.setInput('markOnly', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const pill = (fixture.nativeElement as HTMLElement).querySelector('a')!;
+    expect(pill.classList).toContain('mark-only');
+    expect(pill.querySelector('.name')!.textContent).toBe('Dispatchly');
+  });
+
+  it('comes to rest when it stops following, as on signing out', async () => {
+    const { fixture, pill } = await followed([order('DL-4823', 10, 40)]);
+
+    fixture.componentRef.setInput('follow', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expectAtRest(pill);
   });
 
   it('rides the dot as far as the order has come, and leads to tracking it', async () => {

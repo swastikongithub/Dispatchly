@@ -1,5 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronLeft } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
@@ -12,12 +20,16 @@ import { mapSheetLayout } from '../order/map-sheet-layout';
 import { OrderMap } from '../order/order-map';
 import { rupees, type Address, type Restaurant } from '../order/order-flow';
 import { RestaurantRow } from '../order/restaurant-row';
+import { tokens } from '../tokens';
 import { BottomSheet, Button, IconButton, Loader, Panel } from '../ui';
 import { OrderProgress } from './order-progress';
 
 const SKELETON_ROWS = 6;
 
 /** The top bar's way back in for whoever is signed in, as on the landing header. */
+/** Narrower than the phone design (390 px), as on the dashboard. */
+const NARROW_LAYOUT = `(max-width: ${parseFloat(tokens.layout.phoneDesignSize) - 1}px)`;
+
 const OWN_PAGE: Record<Role, { link: string; label: string }> = {
   Dispatcher: { link: '/dispatch', label: 'Open dashboard' },
   Customer: { link: '/order', label: 'New order' },
@@ -85,6 +97,14 @@ export class HomePage {
     const role = this.session.current()?.role;
     return role ? OWN_PAGE[role] : null;
   });
+  private readonly narrow = signal(matchMedia(NARROW_LAYOUT).matches);
+  /**
+   * A dispatcher's or rider's own-page button is wider than a customer's: on a narrow phone the
+   * logo beside it is the mark without the name, as the dashboard's is.
+   */
+  protected readonly markOnly = computed(
+    () => this.narrow() && !!this.ownPage() && !this.customer(),
+  );
   /** Where ordering from the open restaurant starts, after signing in if need be. */
   protected readonly orderLink = computed(() => `/order?restaurant=${this.selectedId()}`);
 
@@ -94,6 +114,10 @@ export class HomePage {
 
   constructor() {
     void this.load();
+    const narrow = matchMedia(NARROW_LAYOUT);
+    const change = (event: MediaQueryListEvent) => this.narrow.set(event.matches);
+    narrow.addEventListener('change', change);
+    inject(DestroyRef).onDestroy(() => narrow.removeEventListener('change', change));
   }
 
   /** The demo customer's address, then the restaurants nearest to it. */
