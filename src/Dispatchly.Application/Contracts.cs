@@ -44,7 +44,10 @@ public sealed record OrderSummary(
     int RestaurantId,
     Position RestaurantLocation,
     Position DropLocation,
-    IReadOnlyList<Position> Route);
+    /// <summary>Restaurant to drop along the roads; after a detour, the way come and then the new way.</summary>
+    IReadOnlyList<Position> Route,
+    /// <summary>The rider's way to the restaurant along the roads, until pickup; null otherwise.</summary>
+    IReadOnlyList<Position>? PickupRoute);
 
 public sealed record OrderDetails(
     string Code,
@@ -59,9 +62,13 @@ public sealed record OrderDetails(
     PaymentMethod Payment,
     /// <summary>Only for the customer who placed the order.</summary>
     string? DeliveryCode,
+    /// <summary>Restaurant to drop along the roads; after a detour, the way come and then the new way.</summary>
     IReadOnlyList<Position> Route,
+    /// <summary>The rider's way to the restaurant along the roads, until pickup; null otherwise.</summary>
+    IReadOnlyList<Position>? PickupRoute,
+    /// <summary>Restaurant to drop along the roads, as planned when the order was placed.</summary>
     double DistanceMeters,
-    /// <summary>Straight-line distance the rider still has to cover, via the restaurant before pickup.</summary>
+    /// <summary>How far the rider still has to ride along the roads, via the restaurant before pickup.</summary>
     double? RemainingMeters,
     int SearchRadiusMeters,
     DateTimeOffset CreatedAt,
@@ -213,12 +220,15 @@ public sealed record RiderTask(
     int TotalPaise,
     PaymentMethod Payment,
     DropStop Drop,
-    /// <summary>Restaurant to drop, straight line.</summary>
+    /// <summary>Restaurant to drop along the roads.</summary>
     double DistanceMeters,
-    /// <summary>Estimated ride from the restaurant to the drop ("≈ 14 min").</summary>
+    /// <summary>The ride from the restaurant to the drop along the roads ("≈ 14 min").</summary>
     int DropRideMinutes,
     int RiderPayPaise,
-    IReadOnlyList<Position> Route);
+    /// <summary>Restaurant to drop along the roads; after a detour, the way come and then the new way.</summary>
+    IReadOnlyList<Position> Route,
+    /// <summary>The rider's way to the restaurant along the roads, until pickup; null otherwise.</summary>
+    IReadOnlyList<Position>? PickupRoute);
 
 public sealed record RiderStatusRequest(bool Online);
 
@@ -270,7 +280,7 @@ public sealed record RiderPosition(
     int RiderId,
     Position Location,
     double Bearing,
-    /// <summary>Straight-line distance the rider still has to cover, via the restaurant before pickup.</summary>
+    /// <summary>How far the rider still has to ride along the roads, via the restaurant before pickup.</summary>
     double? RemainingMeters,
     /// <summary>The named main road the rider is on (OpenStreetMap), or null when none is near.</summary>
     string? Street);

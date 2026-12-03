@@ -1,5 +1,4 @@
 using Dispatchly.Application.Abstractions;
-using Dispatchly.Domain.Dispatch;
 using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
@@ -30,7 +29,8 @@ internal static class Views
         order.RestaurantId,
         order.Restaurant.Location.ToPosition(),
         order.DropLocation.ToPosition(),
-        [.. order.Route.Select(ToPosition)]);
+        [.. order.Route.Select(ToPosition)],
+        order.PickupRouteView());
 
     /// <summary>The rider's phone goes to dispatchers and to the customer who placed the order.</summary>
     public static OrderDetails ToDetails(this Order order, Viewer viewer, IStreetNames streets)
@@ -49,6 +49,7 @@ internal static class Views
             order.Payment,
             isOwner ? order.DeliveryCode : null,
             [.. order.Route.Select(ToPosition)],
+            order.PickupRouteView(),
             Math.Round(order.DistanceMeters),
             order.RemainingMeters(),
             order.SearchRadiusMeters,
@@ -63,7 +64,7 @@ internal static class Views
             [.. order.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(ToTimeline)]);
     }
 
-    public static RiderTask ToTask(this Order order, DispatchPolicy policy) => new(
+    public static RiderTask ToTask(this Order order) => new(
         order.Code,
         order.Status,
         order.Restaurant.ToStop(),
@@ -73,9 +74,10 @@ internal static class Views
         order.Payment,
         order.ToDrop(),
         Math.Round(order.DistanceMeters),
-        (int)Math.Ceiling(policy.Travel(order.DistanceMeters).TotalMinutes),
+        (int)Math.Ceiling(order.RouteDuration.TotalMinutes),
         order.RiderPayPaise,
-        [.. order.Route.Select(ToPosition)]);
+        [.. order.Route.Select(ToPosition)],
+        order.PickupRouteView());
 
     public static RiderSelf ToSelf(this Rider rider, int tripsToday, int earnedTodayPaise) => new(
         rider.Id,
@@ -167,15 +169,10 @@ internal static class Views
         last.Sender != SupportSender.Dispatcher,
         last.ToView(order.Code));
 
-    public static double? RemainingMeters(this Order order)
-    {
-        if (!order.IsActive || order.Rider is not { } rider)
-        {
-            return null;
-        }
-        var meters = order.Status == OrderStatus.Assigned
-            ? rider.Location.DistanceTo(order.Restaurant.Location) + order.DistanceMeters
-            : rider.Location.DistanceTo(order.DropLocation);
-        return Math.Round(meters);
-    }
+    public static double? RemainingMeters(this Order order) =>
+        order.MetersToGo() is { } meters ? Math.Round(meters) : null;
+
+    /// <summary>The rider's way to the restaurant, or null when there isn't one (no rider, or picked up).</summary>
+    private static IReadOnlyList<Position>? PickupRouteView(this Order order) =>
+        order.PickupRoute.Count >= 2 ? [.. order.PickupRoute.Select(ToPosition)] : null;
 }

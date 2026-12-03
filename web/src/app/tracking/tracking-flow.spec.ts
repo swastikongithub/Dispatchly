@@ -63,6 +63,7 @@ const hero: OrderDetails = {
     { lat: 28.6003, lng: 77.2271 },
     { lat: 28.5677, lng: 77.2433 },
   ],
+  pickupRoute: null,
   distanceMeters: 6900,
   remainingMeters: 3100,
   searchRadiusMeters: 1500,

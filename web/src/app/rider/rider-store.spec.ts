@@ -54,6 +54,7 @@ function task(overrides: Partial<RiderTask> = {}): RiderTask {
     dropRideMinutes: 14,
     riderPayPaise: 4800,
     route: [],
+    pickupRoute: null,
     ...overrides,
   };
 }

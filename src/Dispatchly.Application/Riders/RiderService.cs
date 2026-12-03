@@ -10,6 +10,7 @@ public sealed class RiderService(
     IDispatchStore store,
     IDispatchReader reader,
     ILiveEvents live,
+    IRoutePlanner routes,
     DispatchPolicy policy,
     TimeProvider clock)
 {
@@ -69,11 +70,13 @@ public sealed class RiderService(
 
     /// <summary>
     /// A new GPS position (the mobile app; the simulator calls this directly). Notes arrival at the
-    /// restaurant and leaving it with the food, and refreshes the order's ETA.
+    /// restaurant and leaving it with the food, refreshes the order's ETA, and gives the rider a new
+    /// way when they've left theirs (§3.8).
     /// </summary>
     public async Task UpdateLocationAsync(int riderId, LocationUpdate update, CancellationToken ct)
     {
         Order? changed = null;
+        (GeoPoint From, GeoPoint To)? wanted = null;
         await using (var transaction = await store.BeginTransactionAsync(ct))
         {
             var (rider, task) = await LockAsync(riderId, ct);
@@ -87,14 +90,37 @@ public sealed class RiderService(
                 {
                     changed = task;
                 }
+                wanted = task.WayWanted(policy);
             }
             await store.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+        }
+        // Routing is asked outside the transaction, so a slow answer holds no locks.
+        if (wanted is { } way && await ReplanAsync(riderId, way, ct) is { } replanned)
+        {
+            changed = replanned;
         }
         if (changed is not null)
         {
             await live.OrderChangedAsync(changed, ct);
         }
+    }
+
+    /// <summary>The rider's new way, if they still want it once it's planned. Null when they don't.</summary>
+    private async Task<Order?> ReplanAsync(int riderId, (GeoPoint From, GeoPoint To) way, CancellationToken ct)
+    {
+        var plan = await routes.PlanAsync(way.From, way.To, ct);
+        await using var transaction = await store.BeginTransactionAsync(ct);
+        var (_, task) = await LockAsync(riderId, ct);
+        // Picked up, delivered or reassigned meanwhile: that leg is gone, and so is this way.
+        if (task?.WayWanted(policy) is not { } still || still.To != way.To)
+        {
+            return null;
+        }
+        task.Replan(plan, policy, clock.GetUtcNow());
+        await store.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return task;
     }
 
     private async Task<(Domain.Riders.Rider Rider, Order? Task)> LockAsync(int riderId, CancellationToken ct) =>
@@ -114,6 +140,6 @@ internal static class RiderTaskViews
         }
         var task = await reader.RiderTaskAsync(riderId, ct);
         var (trips, earned) = await reader.RiderEarningsAsync(riderId, policy.StartOfCityDay(clock.GetUtcNow()), ct);
-        return new RiderTaskView(rider.ToSelf(trips, earned), task?.ToTask(policy));
+        return new RiderTaskView(rider.ToSelf(trips, earned), task?.ToTask());
     }
 }

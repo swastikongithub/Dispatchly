@@ -1,16 +1,20 @@
 using Dispatchly.Application.Abstractions;
+using Dispatchly.Domain.Dispatch;
 using Dispatchly.Infrastructure.Data;
 using Dispatchly.Infrastructure.Identity;
+using Dispatchly.Infrastructure.Routing;
 using Dispatchly.Infrastructure.Seeding;
 using Dispatchly.Infrastructure.Streets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Dispatchly.Infrastructure;
 
 public static class InfrastructureServices
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    /// <param name="osrm">Where OSRM answers; without it, ways are straight lines.</param>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString, Uri? osrm)
     {
         services.AddDbContext<DispatchlyDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
@@ -39,6 +43,21 @@ public static class InfrastructureServices
         services.AddScoped<AccountStore>();
         // Read once, on first use; the index is read-only after that.
         services.AddSingleton<IStreetNames>(_ => StreetData.Load());
+        if (osrm is null)
+        {
+            services.AddSingleton<IRoutePlanner, StraightRoutePlanner>();
+        }
+        else
+        {
+            // One client for the app's life; its connections are renewed now and then.
+            services.AddSingleton<IRoutePlanner>(provider => new OsrmRoutePlanner(
+                new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+                {
+                    BaseAddress = osrm,
+                },
+                provider.GetRequiredService<DispatchPolicy>(),
+                provider.GetRequiredService<ILogger<OsrmRoutePlanner>>()));
+        }
         return services;
     }
 

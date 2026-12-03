@@ -13,6 +13,7 @@ public sealed class OrderService(
     AssignmentService assignment,
     ILiveEvents live,
     IStreetNames streets,
+    IRoutePlanner routes,
     DispatchPolicy policy,
     TimeProvider clock)
 {
@@ -44,8 +45,9 @@ public sealed class OrderService(
             string.IsNullOrWhiteSpace(request.Drop.Label) ? null : request.Drop.Label.Trim());
         var deliveryCode = RandomNumberGenerator.GetInt32(0, 10_000).ToString("D4", CultureInfo.InvariantCulture);
 
+        var route = await routes.PlanAsync(restaurant.Location, drop.Location, ct);
         var number = await store.NextOrderNumberAsync(ct);
-        var order = Order.Place(number, restaurant, customer, items, drop, request.Payment, deliveryCode, policy, clock.GetUtcNow());
+        var order = Order.Place(number, restaurant, customer, items, drop, request.Payment, deliveryCode, policy, clock.GetUtcNow(), route);
         store.Add(order);
         await store.SaveChangesAsync(ct);
         await live.OrderPlacedAsync(order, ct);

@@ -73,7 +73,7 @@ public sealed class PostgisServer : IAsyncLifetime
             .AddLogging()
             .AddSingleton(new DispatchPolicy())
             .AddSingleton(TimeProvider.System)
-            .AddInfrastructure(ConnectionString(name, pooling: false))
+            .AddInfrastructure(ConnectionString(name, pooling: false), osrm: null)
             .BuildServiceProvider();
         await using (services)
         {

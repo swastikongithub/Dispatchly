@@ -7,10 +7,11 @@ namespace Dispatchly.Application.Orders;
 /// <summary>
 /// Nearest-free-rider assignment (PLAN.md §3.5). Each attempt is one transaction: lock the order,
 /// lock the nearest Available rider within the order's radius with FOR UPDATE SKIP LOCKED, assign
-/// both, record the event, commit, then publish. Two concurrent attempts can never take the same
-/// rider: the second one skips the row the first has locked and takes the next nearest.
+/// both with the rider's way to the restaurant, record the event, commit, then publish. Two
+/// concurrent attempts can never take the same rider: the second one skips the row the first has
+/// locked and takes the next nearest.
 /// </summary>
-public sealed class AssignmentService(IDispatchStore store, ILiveEvents live, DispatchPolicy policy, TimeProvider clock)
+public sealed class AssignmentService(IDispatchStore store, IRoutePlanner routes, ILiveEvents live, DispatchPolicy policy, TimeProvider clock)
 {
     /// <summary>The first attempt, right after the order is placed. True when a rider was assigned.</summary>
     public Task<bool> TryAssignAsync(int orderId, CancellationToken ct) =>
@@ -55,7 +56,8 @@ public sealed class AssignmentService(IDispatchStore store, ILiveEvents live, Di
             var next = await store.LockNearestAvailableRiderAsync(near, policy.MaxRadius, previous, ct)
                 ?? throw new ConflictException("no_free_rider", $"No other free rider within {policy.MaxRadius / 1_000.0:0.#} km.");
             var free = await store.CountAvailableRidersAsync(near, policy.MaxRadius, previous, ct);
-            order.Reassign(next.Rider, free, next.DistanceMeters, policy, clock.GetUtcNow());
+            var pickup = await routes.PlanAsync(next.Rider.Location, near, ct);
+            order.Reassign(next.Rider, free, next.DistanceMeters, policy, clock.GetUtcNow(), pickup);
             await store.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -96,7 +98,8 @@ public sealed class AssignmentService(IDispatchStore store, ILiveEvents live, Di
 
             // N in "Nearest of N free riders" counts the chosen rider too.
             var free = await store.CountAvailableRidersAsync(near, order.SearchRadiusMeters, null, ct);
-            order.Assign(candidate.Rider, free, candidate.DistanceMeters, policy, now);
+            var pickup = await routes.PlanAsync(candidate.Rider.Location, near, ct);
+            order.Assign(candidate.Rider, free, candidate.DistanceMeters, policy, now, pickup);
             await store.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }

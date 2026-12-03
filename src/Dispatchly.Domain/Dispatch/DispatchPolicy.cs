@@ -1,3 +1,5 @@
+using Dispatchly.Domain.Geo;
+
 namespace Dispatchly.Domain.Dispatch;
 
 /// <summary>
@@ -19,7 +21,7 @@ public sealed record DispatchPolicy
     public TimeSpan CityUtcOffset { get; init; } = new(5, 30, 0);
 
     /// <summary>
-    /// Average rider speed over straight-line distance, for ETAs until routes come from OSRM (§3.8).
+    /// Average rider speed over straight-line distance, for ETAs when routing can't answer (§3.8).
     /// 18 km/h straight-line is about 22 km/h along real roads, inside the simulator's 18–28 km/h.
     /// </summary>
     public double AverageSpeedKmh { get; init; } = 18;
@@ -30,7 +32,10 @@ public sealed record DispatchPolicy
     /// <summary>A rider this close to the restaurant has arrived; farther than this after pickup, they're on the way.</summary>
     public double ArrivalRadiusMeters { get; init; } = 50;
 
-    /// <summary>Rider pay per delivery: a base fee plus a rate per straight-line km, rounded to whole rupees.</summary>
+    /// <summary>A rider farther than this from their route has left it, and gets a new one (§3.8).</summary>
+    public double OffRouteMeters { get; init; } = 150;
+
+    /// <summary>Rider pay per delivery: a base fee plus a rate per km of the route, rounded to whole rupees.</summary>
     public int RiderPayBasePaise { get; init; } = 3_000;
 
     public int RiderPayPerKmPaise { get; init; } = 600;
@@ -42,6 +47,13 @@ public sealed record DispatchPolicy
     public TimeSpan EtaJumpThreshold { get; init; } = TimeSpan.FromMinutes(3);
 
     public TimeSpan Travel(double meters) => TimeSpan.FromHours(meters / 1_000 / AverageSpeedKmh);
+
+    /// <summary>The way from <paramref name="from"/> to <paramref name="to"/> when routing can't answer: straight.</summary>
+    public RoutePlan StraightRoute(GeoPoint from, GeoPoint to)
+    {
+        var meters = from.DistanceTo(to);
+        return new RoutePlan([from, to], meters, Travel(meters));
+    }
 
     /// <summary>The radius searched when an order is placed.</summary>
     public int FirstRadius => SearchRadiiMeters[0];

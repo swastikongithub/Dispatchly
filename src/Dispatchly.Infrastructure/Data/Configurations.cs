@@ -81,6 +81,12 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(new RouteConverter(), new RouteComparer())
             .HasColumnType(Geography.LineString);
+        // Empty (LINESTRING EMPTY) when the order has no rider on the way to the restaurant.
+        builder.Property(o => o.PickupRoute)
+            .HasField("_pickupRoute")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasConversion(new RouteConverter(), new RouteComparer())
+            .HasColumnType(Geography.LineString);
         builder.Ignore(o => o.IsActive);
         builder.Ignore(o => o.IsLate);
         builder.Ignore(o => o.MinutesLate);

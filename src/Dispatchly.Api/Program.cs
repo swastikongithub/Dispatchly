@@ -27,7 +27,9 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "Set ConnectionStrings:Dispatchly (user-secrets or the ConnectionStrings__Dispatchly environment variable). See README.");
 }
-builder.Services.AddInfrastructure(connectionString);
+// Road routes (PLAN.md §3.8): OSRM from docker compose. Unset, ways are straight lines.
+var osrm = configuration["Routing:OsrmUrl"];
+builder.Services.AddInfrastructure(connectionString, string.IsNullOrWhiteSpace(osrm) ? null : new Uri(osrm));
 
 builder.Services.AddSingleton(configuration.GetSection("Dispatch").Get<DispatchPolicy>() ?? new DispatchPolicy());
 builder.Services.AddSingleton(TimeProvider.System);
