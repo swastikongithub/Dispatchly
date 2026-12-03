@@ -234,8 +234,10 @@ export class RiderPage {
     hub.on('task:assigned', onTask);
     hub.on('task:changed', onTask);
     hub.on('riders:batch', (batch: RidersBatch) => this.store.onBatch(batch));
-    // The public group's city numbers: not shown here, handled so SignalR doesn't warn of them.
+    // The public group's city numbers and new orders: not shown here, handled so SignalR doesn't
+    // warn of them.
     hub.on('stats:changed', () => {});
+    hub.on('order:placed', () => {});
     hub.on('support:message', (message: SupportMessage) => this.onSupport(message));
     void this.session.token().then(
       () => hub.start(),
