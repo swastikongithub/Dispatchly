@@ -109,6 +109,7 @@ const afterPickup = (order: OrderDetails) =>
   styleUrl: './tracking-page.css',
   host: {
     class: 'theme-light',
+    role: 'main',
     '(document:keydown.escape)': 'closeHelp(true)',
     '(document:pointerdown)': 'pointerDown($event)',
     '[style.--top-bar-bottom.px]': 'padding().top',

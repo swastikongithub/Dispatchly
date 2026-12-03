@@ -82,6 +82,7 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
   styleUrl: './dispatch-page.css',
   host: {
     class: 'theme-dark',
+    role: 'main',
     '(document:keydown)': 'onKey($event)',
     '(document:pointerdown)': 'pointerDown($event)',
   },

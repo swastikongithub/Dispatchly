@@ -81,6 +81,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
   styleUrl: './rider-page.css',
   host: {
     class: 'theme-dark',
+    role: 'main',
     '[style.--top-bar-bottom.px]': 'topBarBottom()',
   },
 })

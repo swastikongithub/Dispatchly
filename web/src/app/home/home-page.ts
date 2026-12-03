@@ -62,7 +62,7 @@ const OWN_PAGE: Record<Role, { link: string; label: string }> = {
   templateUrl: './home-page.html',
   styleUrls: ['../order/order-page.css', './home-page.css'],
   providers: [...provideDemoCustomer()],
-  host: { class: 'theme-light' },
+  host: { class: 'theme-light', role: 'main' },
 })
 export class HomePage {
   /** Calls carry the demo customer's token: the list is the same for everyone. */
