@@ -22,10 +22,11 @@ public sealed class AuthTests(PostgisServer postgis)
     {
         await using var app = await TestApp.StartAsync(postgis, Seed.DemoCity);
 
-        var session = await (await app.Client().PostJsonAsync("/api/v1/auth/demo", new { role })).ReadAsync<DemoSession>();
+        var session = await (await app.Client().PostJsonAsync("/api/v1/auth/demo", new { role })).ReadAsync<Session>();
 
         Assert.Equal(role, session.Role);
         Assert.Equal(name, session.Name);
+        Assert.True(session.Demo);
         Assert.Equal(role == Role.Rider ? await app.DemoRiderIdAsync() : null, session.RiderId);
         Assert.Equal(role == Role.Customer ? await app.DemoCustomerIdAsync() : null, session.CustomerId);
         var now = DateTimeOffset.UtcNow;

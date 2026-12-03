@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Dispatchly.Application.Live;
+using Dispatchly.Domain.Customers;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Domain.Support;
@@ -167,6 +168,26 @@ public sealed record RestaurantPin(int Id, string Name, string Area, Position Lo
 
 /// <summary>A saved delivery address ("Home"): where the order page starts and drops the pin.</summary>
 public sealed record CustomerAddress(string Label, string Address, string Area, Position Location);
+
+/// <summary>
+/// An address to save under a name ("Home", "Work" or the customer's own): the pin on the door and
+/// the house and street they type.
+/// </summary>
+public sealed record SaveAddressRequest(
+    [Required, StringLength(Customer.MaxLabelLength, MinimumLength = 1)] string Label,
+    [Range(-90, 90)] double Lat,
+    [Range(-180, 180)] double Lng,
+    [Required, StringLength(200, MinimumLength = 1)] string Address);
+
+// ---- Places ---------------------------------------------------------------------------------
+
+/// <summary>A place in Delhi that matches what's typed in an address search: where the pin goes.</summary>
+public sealed record PlaceSuggestion(
+    /// <summary>"Sujan Singh Park", or the house number and street.</summary>
+    string Name,
+    /// <summary>Where it is: its street, neighbourhood and city, as far as they're known.</summary>
+    string Detail,
+    Position Location);
 
 // ---- Rider app ------------------------------------------------------------------------------
 

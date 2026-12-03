@@ -41,6 +41,15 @@ internal sealed class EfDispatchReader(DispatchlyDbContext db) : IDispatchReader
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Code == code, ct);
 
+    public async Task<IReadOnlyList<Order>> CustomerActiveOrdersAsync(int customerId, CancellationToken ct) =>
+        await Active
+            .Include(o => o.Restaurant)
+            .Include(o => o.Rider)
+            .Where(o => o.CustomerId == customerId)
+            .OrderByDescending(o => o.CreatedAt)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+
     public Task<string?> FurthestActiveOrderAsync(int customerId, CancellationToken ct) =>
         Active
             .Where(o => o.CustomerId == customerId)

@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import {
   LucideChevronLeft,
   LucideCircleQuestionMark,
@@ -22,12 +22,12 @@ import {
 } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
 import { ApiClient, problemOf } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { AuthSession, backWithin } from '../core/auth/auth-session';
 import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
 import { tokens } from '../tokens';
-import { BottomSheet, Button, Eta, IconButton, Panel, SegmentedProgress } from '../ui';
+import { BottomSheet, Button, Eta, IconButton, Loader, Panel, SegmentedProgress } from '../ui';
 import {
   announcement,
   distanceAway,
@@ -79,6 +79,7 @@ const afterPickup = (order: OrderDetails) =>
     Button,
     Eta,
     IconButton,
+    Loader,
     LucideChevronLeft,
     LucideCircleQuestionMark,
     LucideLocateFixed,
@@ -108,9 +109,7 @@ export class TrackingPage {
   readonly code = input.required<string>();
 
   protected readonly store = inject(TrackingStore);
-  private readonly session = inject(DemoSession);
-  private readonly router = inject(Router);
-  private readonly location = inject(Location);
+  private readonly session = inject(AuthSession);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   /** The element, not the icon button component it hosts, so focus can come back to it. */
   private readonly helpButton = viewChild.required<string, ElementRef<HTMLElement>>('helpButton', {
@@ -279,7 +278,7 @@ export class TrackingPage {
 
     // Join the order's group, then read the order (docs/realtime.md, "Recovery").
     const hub = new LiveHub({
-      token: async () => (await this.session.signIn('Customer')).token,
+      token: () => this.session.token(),
       onConnect: async (connection) => {
         const code = this.displayCode();
         this.store.holdMessages();
@@ -310,7 +309,7 @@ export class TrackingPage {
       this.announced.set('New message from support');
     });
     // Sign in first, so the order request carries the token.
-    void this.session.signIn('Customer').then(
+    void this.session.token().then(
       () => hub.start(),
       () => {
         this.store.failed.set(true);
@@ -357,12 +356,8 @@ export class TrackingPage {
     });
   }
 
-  /** Back to where the customer came from, or to a new order when they opened the link. */
-  protected back(): void {
-    const opened = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
-    if (opened > 1) this.location.back();
-    else void this.router.navigate(['/order']);
-  }
+  /** Back to the home page or order page the customer came from, else home. */
+  protected readonly back = backWithin(['/home', '/order']);
 
   protected retry(): void {
     void this.store.load(this.displayCode());

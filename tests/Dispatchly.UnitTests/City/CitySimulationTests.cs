@@ -185,6 +185,25 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void A_rider_with_an_account_never_changes_shift_by_themselves_either()
+    {
+        var cafe = KhanMarket;
+        var city = CityOf(cafe, cafe.Move(90, 1_500));
+        var free = new FakeCity(Simulation(), city, Lunch, Rider(7, cafe.Move(0, 300), hasAccount: true), Rider(6, cafe.Move(0, 300)));
+        var offline = new FakeCity(Simulation(), city, Lunch, Rider(7, cafe.Move(0, 300), status: RiderStatus.Offline, hasAccount: true));
+
+        for (var tick = 0; tick < 1_440; tick++)
+        {
+            free.Tick(TimeSpan.FromSeconds(30));
+            offline.Tick(TimeSpan.FromSeconds(30));
+        }
+
+        Assert.DoesNotContain(free.Log, l => RiderOf(l.Action) == 7);
+        Assert.Empty(offline.Log);
+        Assert.Contains(free.Log, l => l.Action is SetOnline { RiderId: 6 });
+    }
+
+    [Fact]
     public void Free_riders_drift_slowly_to_restaurants_take_breaks_and_end_their_shifts()
     {
         GeoPoint[] restaurants = [KhanMarket, KhanMarket.Move(60, 1_200), KhanMarket.Move(200, 900)];
@@ -395,8 +414,8 @@ public sealed partial class CitySimulationTests
     private static SimulationCity CityOf(params GeoPoint[] restaurants) =>
         new([.. restaurants.Select((at, i) => Restaurant(i + 1, $"Area {i + 1}", at))], [101, 102]);
 
-    private static SimulatedRider Rider(int id, GeoPoint at, SimulatedTask? task = null, RiderStatus? status = null) =>
-        new(id, status ?? (task is null ? RiderStatus.Available : task.Status == OrderStatus.Assigned ? RiderStatus.Assigned : RiderStatus.Delivering), at, 0, task);
+    private static SimulatedRider Rider(int id, GeoPoint at, SimulatedTask? task = null, RiderStatus? status = null, bool hasAccount = false) =>
+        new(id, status ?? (task is null ? RiderStatus.Available : task.Status == OrderStatus.Assigned ? RiderStatus.Assigned : RiderStatus.Delivering), at, 0, task, hasAccount);
 
     private static SimulatedTask Job(string code, OrderStatus status, GeoPoint restaurant, GeoPoint drop, DateTimeOffset readyAt, params GeoPoint[] route) =>
         new(code, status, restaurant, drop, route, readyAt, Code);

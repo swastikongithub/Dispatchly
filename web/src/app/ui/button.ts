@@ -1,17 +1,23 @@
 import { booleanAttribute, Component, input } from '@angular/core';
+import { Loader } from './loader';
 
 /**
  * Text buttons from the designs, on a native <button> or <a>:
  * - primary: orange pill, ink text, 16/600, 14×24 (landing "Open live dashboard")
- * - contrast: light pill, ink text, 14/600, 9×16 (landing header "Open dashboard")
+ * - contrast: light pill, ink text, 14/600, 9×16 (landing header "Sign up")
  * - outline: 1px 16% white border pill, 16/600, 14×18 (landing "Track a demo order")
  * - secondary: raised fill, 44px tall with a 12px radius (dashboard), or 48px with 14px (size="lg", rider)
  * - menu: raised fill, 10px radius, 14/500, 8×12 (dashboard "Central Delhi")
- * Put a Lucide icon inside as <svg lucideX aria-hidden="true">; its size is set here.
+ * Put a Lucide icon inside as <svg lucideX aria-hidden="true">; its size is set here. While it's
+ * loading, the loader leads its text ("Saving…").
  */
 @Component({
   selector: 'button[uiButton], a[uiButton]',
-  template: `<ng-content />`,
+  imports: [Loader],
+  template: `@if (loading()) {
+      <ui-loader size="inline" aria-hidden="true" />
+    }
+    <ng-content />`,
   host: {
     '[attr.data-variant]': 'uiButton() || "primary"',
     '[attr.data-size]': 'size()',
@@ -136,6 +142,10 @@ import { booleanAttribute, Component, input } from '@angular/core';
     :host([aria-busy='true']) {
       cursor: progress;
       pointer-events: none;
+    }
+    /* The loader's dot sits on the button's own fill. */
+    :host {
+      --loader-cutout: transparent;
     }
   `,
 })

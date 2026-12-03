@@ -14,3 +14,12 @@ public sealed class ConflictException(string code, string message) : Exception(m
 {
     public string Code { get; } = code;
 }
+
+/// <summary>
+/// Signing in failed, e.g. the email and password don't match. Maps to 401, or 429 when the
+/// account is locked after too many tries.
+/// </summary>
+public sealed class SignInException(string code, string message) : Exception(message)
+{
+    public string Code { get; } = code;
+}

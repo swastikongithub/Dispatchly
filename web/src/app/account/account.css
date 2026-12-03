@@ -1,0 +1,86 @@
+/*
+ * The account menu's parts, shared by the menu, its settings and the settings page: the support
+ * panel's head and rows, and who is signed in. Values come from design-tokens.json.
+ */
+
+/* Settings: the support panel's head. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-panel-title);
+  font-weight: var(--text-panel-title--font-weight);
+  letter-spacing: var(--text-panel-title--letter-spacing);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding: 0 var(--spacing-4);
+}
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+.name {
+  font-size: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-primary);
+}
+.sub {
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-meta);
+  color: var(--ui-text-secondary);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: var(--spacing-8) 0 0;
+  border-top: var(--border-width-hairline) solid var(--ui-divider);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-10);
+  width: 100%;
+  min-height: var(--spacing-min-touch-target);
+  padding: 0 var(--spacing-8);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: none;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.row:hover {
+  background: var(--ui-raised-hover);
+}
+.row:focus-visible {
+  outline: var(--focus-width) solid var(--ui-focus);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+.row svg {
+  flex: none;
+  width: var(--icon-size-18);
+  height: var(--icon-size-18);
+  color: var(--ui-text-secondary);
+}
+.row .end {
+  margin-left: auto;
+}

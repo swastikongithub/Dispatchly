@@ -5,6 +5,7 @@ import {
   effect,
   ElementRef,
   inject,
+  input,
   signal,
   untracked,
 } from '@angular/core';
@@ -99,7 +100,9 @@ const active = (order: OrderDetails | null) =>
         </p>
       }
     }
-    <app-hero-card class="card" />
+    @if (card()) {
+      <app-hero-card class="card" />
+    }
   `,
   host: { '[class.compact]': 'layout.compact()' },
   styleUrl: './hero-map.css',
@@ -107,11 +110,18 @@ const active = (order: OrderDetails | null) =>
 export class HeroMap {
   protected readonly store = inject(LandingStore);
   protected readonly layout = inject(LandingLayout);
+  /** The demo order's tracking card; left out where the frame is too short for it. */
+  readonly card = input(true);
+  /**
+   * Whether the stretch of city and the markers follow the frame's height (the landing's frame),
+   * or stay as at the design's 560 px, so a taller frame shows more of the city.
+   */
+  readonly scaled = input(true);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   protected readonly center = CENTER;
   /** The same stretch of the city at every frame height (the design's "slice" is by height). */
-  protected readonly zoom = computed(() => ZOOM + Math.log2(this.height() / DESIGN_HEIGHT));
+  protected readonly zoom = computed(() => ZOOM + Math.log2(this.frame() / DESIGN_HEIGHT));
   protected readonly riders = computed(() => `${countOf(this.store.stats()!.ridersOnline)} riders`);
   protected readonly split = computed(() => ridersLine(this.store.stats()!));
   protected readonly pings = computed(() => {
@@ -122,6 +132,8 @@ export class HeroMap {
   /** The map fades in once drawn, over the land colour the frame starts as. */
   protected readonly mapReady = signal(false);
   private readonly height = signal(DESIGN_HEIGHT);
+  /** The height the city is framed for. */
+  private readonly frame = computed(() => (this.scaled() ? this.height() : DESIGN_HEIGHT));
   private readonly onScreen = signal(true);
   private readonly reducedMotion = prefersReducedMotion();
   private map?: MapLibreMap;
@@ -168,7 +180,7 @@ export class HeroMap {
 
     // The marker sizes follow the frame: 560 px tall, 420 on small screens.
     effect(() => {
-      const height = this.height();
+      const height = this.frame();
       untracked(() => {
         if (this.map) this.addMarkers(height);
       });
@@ -185,7 +197,7 @@ export class HeroMap {
     this.map = map;
     this.reach = parseFloat(getComputedStyle(this.host).getPropertyValue('--spacing-64')) / 2;
     map.getCanvas().setAttribute('aria-label', 'Riders moving across central Delhi on a live map');
-    this.addMarkers(this.host.clientHeight);
+    this.addMarkers(this.frame());
     setMarkerData(map, {
       places: places(this.store.tracking.order(), this.store.restaurants()),
     });

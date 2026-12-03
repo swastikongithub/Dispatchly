@@ -1,0 +1,46 @@
+<div class="stage">
+  <app-hero-map class="map" [card]="!band()" [scaled]="false" />
+  @if (!band()) {
+    <div class="veil" [class.on]="!!steps[active()]!.shot" aria-hidden="true"></div>
+    @for (step of steps; track step.title; let i = $index) {
+      @if (step.shot; as shot) {
+        <div
+          class="shot"
+          [class.on]="i === active()"
+          [class.phone]="shot.phone"
+          [attr.aria-hidden]="i === active() ? null : true"
+        >
+          <img
+            [src]="shot.src"
+            [alt]="shot.alt"
+            [attr.width]="shot.phone ? phone[0] : desktop[0]"
+            [attr.height]="shot.phone ? phone[1] : desktop[1]"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </div>
+      }
+    }
+  }
+</div>
+
+@if (!band()) {
+  <div class="steps" role="group" aria-label="Inside Dispatchly">
+    @for (step of steps; track step.title; let i = $index) {
+      <button
+        type="button"
+        class="step"
+        [class.on]="i === active()"
+        [attr.aria-pressed]="i === active()"
+        (click)="select(i)"
+      >
+        <span class="head" aria-hidden="true">
+          <span class="badge">{{ i + 1 }}</span>
+          <span class="line"><span class="fill" (animationend)="next(i)"></span></span>
+        </span>
+        <span class="title">{{ step.title }}</span>
+        <span class="text">{{ step.text }}</span>
+      </button>
+    }
+  </div>
+}

@@ -3,14 +3,17 @@ using System.Text.Json.Serialization;
 using Dispatchly.Api;
 using Dispatchly.Api.Auth;
 using Dispatchly.Api.Live;
+using Dispatchly.Api.Places;
 using Dispatchly.Application;
 using Dispatchly.Application.Abstractions;
+using Dispatchly.Application.Customers;
 using Dispatchly.Application.Live;
 using Dispatchly.Application.Orders;
 using Dispatchly.Application.Riders;
 using Dispatchly.Application.Support;
 using Dispatchly.Domain.Dispatch;
 using Dispatchly.Infrastructure;
+using Dispatchly.Infrastructure.Identity;
 using Dispatchly.Simulator;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,6 +46,7 @@ builder.Services.AddScoped<RiderService>();
 builder.Services.AddScoped<SupportService>();
 builder.Services.AddScoped<RestaurantQueries>();
 builder.Services.AddScoped<CustomerQueries>();
+builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<StatsQueries>();
 if (configuration.GetValue("Workers:AssignmentRetry", defaultValue: true))
 {
@@ -55,7 +59,9 @@ if (configuration.GetValue("Workers:LiveBroadcast", defaultValue: true))
 // The city simulator (PLAN.md §3.7). Run it on one instance only: each one would add its own orders.
 builder.Services.AddCitySimulator(configuration.GetSection(SimulatorOptions.Section));
 
-builder.Services.AddDemoAuth(configuration);
+builder.Services.AddDispatchlyAuth(configuration);
+// The address search's places (OpenStreetMap, through Photon).
+builder.Services.AddPlaceSearch(configuration);
 
 // Enums travel as their names ("Searching"), numbers only as JSON numbers: in requests,
 // responses and the OpenAPI document (which reads the HTTP JSON options).
@@ -71,6 +77,14 @@ var app = builder.Build();
 if (configuration.GetValue("Database:Migrate", defaultValue: false))
 {
     await app.Services.InitializeDatabaseAsync(seed: configuration.GetValue("Database:Seed", defaultValue: false), CancellationToken.None);
+}
+// Dispatchers don't sign up: this one is seeded, its password from user-secrets or the
+// environment (Accounts__Dispatcher__Email, Accounts__Dispatcher__Password). See README.
+if (configuration["Accounts:Dispatcher:Email"] is { Length: > 0 } dispatcherEmail
+    && configuration["Accounts:Dispatcher:Password"] is { Length: > 0 } dispatcherPassword)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AccountStore>().EnsureDispatcherAsync(dispatcherEmail, dispatcherPassword);
 }
 
 app.UseExceptionHandler();

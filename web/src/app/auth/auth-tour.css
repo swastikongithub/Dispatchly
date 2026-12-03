@@ -1,0 +1,195 @@
+/*
+ * The tour (§5.5): the stage, in the landing hero's frame, over the steps. A step with a capture
+ * veils the live map in the dashboard's panel colour and brings its screen up in front.
+ */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-32);
+}
+p {
+  margin: 0;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  border-radius: var(--radius-hero-card);
+  overflow: hidden;
+  isolation: isolate;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+:host(.band) .stage {
+  border-radius: 0;
+}
+:host(.band) .map {
+  border: 0;
+  border-radius: 0;
+}
+/* The frame's hairline stays on top of the veil. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--border-width-hairline) solid var(--color-dark-hairline);
+  border-radius: inherit;
+  pointer-events: none;
+}
+:host(.band) .stage::after {
+  content: none;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--color-dark-panel-solid);
+  opacity: 0;
+  transition: opacity var(--duration-panel) var(--ease-standard);
+}
+.veil.on {
+  opacity: 1;
+}
+.shot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-40);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(var(--spacing-24)) scale(var(--scale-map-frame-enter));
+  transition:
+    opacity var(--duration-panel) var(--ease-standard),
+    transform var(--duration-headline-reveal) var(--ease-enter),
+    visibility 0s linear var(--duration-panel);
+}
+.shot.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border: var(--border-width-hairline) solid var(--color-dark-hairline);
+  border-radius: var(--radius-card-small);
+  box-shadow: var(--shadow-card-on-dark);
+}
+/* A phone: the landing's bezel, as large as the stage allows either way, never stretched. */
+.shot.phone img {
+  box-sizing: content-box;
+  max-width: calc(100cqw - var(--spacing-40) * 2 - var(--spacing-landing-phone-bezel-padding) * 2);
+  max-height: calc(100cqh - var(--spacing-40) * 2 - var(--spacing-landing-phone-bezel-padding) * 2);
+  border: var(--spacing-landing-phone-bezel-padding) solid var(--color-ink);
+  border-radius: var(--radius-phone-bezel);
+  box-shadow: var(--shadow-device-phone);
+}
+
+/* The steps: the landing's How it works, on dark. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-24) var(--spacing-32);
+}
+:host(.two-up) .steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A column, so a step with less text starts level with the rest instead of centring. */
+.step {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  color: var(--color-dark-text-secondary-alt);
+  cursor: pointer;
+  transition: color var(--duration-base) var(--ease-standard);
+}
+/* Waiting steps step back in colour only, so their text keeps its contrast. */
+.step:hover,
+.step.on {
+  color: var(--color-dark-text-primary-landing);
+}
+.step:focus-visible {
+  outline: var(--focus-width) solid var(--ui-focus);
+  outline-offset: var(--focus-offset);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+.badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--spacing-step-badge);
+  height: var(--spacing-step-badge);
+  border: var(--border-width-step-badge) solid currentColor;
+  border-radius: var(--radius-circle);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-semibold);
+}
+.line {
+  flex: 1;
+  height: var(--border-width-hairline);
+  background: var(--color-dark-stat-divider);
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.step.on .fill {
+  animation: fill var(--duration-tour-step) var(--ease-linear) both;
+}
+/* As specific as the rule above, so its shorthand doesn't set the play state back to running. */
+:host(:hover) .step.on .fill,
+:host(:focus-within) .step.on .fill {
+  animation-play-state: paused;
+}
+:host(.held) .step.on .fill {
+  animation: none;
+  transform: none;
+}
+.title {
+  display: block;
+  margin-top: var(--spacing-20);
+  font-family: var(--font-display);
+  font-size: var(--text-step-title);
+  letter-spacing: var(--text-step-title--letter-spacing);
+  font-weight: var(--text-step-title--font-weight);
+}
+.text {
+  display: block;
+  margin-top: var(--spacing-8);
+  font-size: var(--text-body-small);
+  line-height: var(--text-body-small--line-height);
+  color: var(--color-dark-text-tertiary);
+  transition: color var(--duration-base) var(--ease-standard);
+}
+.step:hover .text,
+.step.on .text {
+  color: var(--color-dark-text-secondary-alt);
+}
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}

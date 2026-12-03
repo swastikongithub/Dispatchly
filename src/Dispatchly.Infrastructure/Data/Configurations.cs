@@ -1,8 +1,10 @@
+using Dispatchly.Application;
 using Dispatchly.Domain.Customers;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Domain.Support;
+using Dispatchly.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -58,6 +60,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         builder.Property(c => c.Name).HasMaxLength(100);
         builder.Property(c => c.Phone).HasMaxLength(32);
+        builder.Ignore(c => c.HasPhone);
         builder.OwnsMany(c => c.SavedAddresses, addresses => addresses.ToJson("saved_addresses"));
         builder.Navigation(c => c.SavedAddresses).HasField("_savedAddresses");
     }
@@ -120,5 +123,18 @@ internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Sup
         builder.Property(m => m.Body).HasMaxLength(SupportMessage.MaxLength);
         builder.HasOne<Order>().WithMany().HasForeignKey(m => m.OrderId);
         builder.HasIndex(m => new { m.OrderId, m.Party });
+    }
+}
+
+internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
+{
+    public void Configure(EntityTypeBuilder<AppUser> builder)
+    {
+        // A customer's account is linked to their customer, a rider's to their rider; a dispatcher's to neither.
+        builder.ToTable("users", table => table.HasCheckConstraint(
+            "ck_users_role_link",
+            $"(role = '{nameof(Role.Customer)}') = (customer_id IS NOT NULL) AND (role = '{nameof(Role.Rider)}') = (rider_id IS NOT NULL)"));
+        builder.HasOne<Customer>().WithOne().HasForeignKey<AppUser>(u => u.CustomerId);
+        builder.HasOne<Rider>().WithOne().HasForeignKey<AppUser>(u => u.RiderId);
     }
 }

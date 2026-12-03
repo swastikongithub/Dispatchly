@@ -1,0 +1,214 @@
+<main class="side">
+  <header class="top rise">
+    <a class="brand" routerLink="/" aria-label="Dispatchly home">
+      <ui-wordmark size="landing-header" />
+    </a>
+  </header>
+
+  <div class="main">
+    @if (signup()) {
+      <h1 class="title rise" style="--i: 1">Join Dispatchly.</h1>
+      <p class="lead rise" style="--i: 2">
+        Order from restaurants nearby and follow your rider live, right to your door.
+      </p>
+    } @else {
+      <h1 class="title rise" style="--i: 1">Welcome back.</h1>
+      <p class="lead rise" style="--i: 2">
+        Sign in to your orders, your deliveries or the whole city.
+      </p>
+    }
+
+    <ui-segmented
+      class="tabs rise"
+      style="--i: 3"
+      label="Sign in or sign up"
+      [options]="tabs"
+      [value]="mode()"
+      (valueChange)="switchTo($event)"
+    />
+
+    <div class="reveal" [class.open]="signup()" [attr.inert]="signup() ? null : ''">
+      <div class="reveal-inner">
+        <p class="rider-note">
+          <svg lucideBike aria-hidden="true"></svg>
+          <span
+            ><strong>Riding with us?</strong> Your dispatcher creates your account.
+            <a routerLink="/signin" queryParamsHandling="preserve" replaceUrl>Sign in</a> with the
+            details they send you.</span
+          >
+        </p>
+      </div>
+    </div>
+
+    @if (!googleOff()) {
+      <div class="rise" style="--i: 4">
+        <button
+          uiButton="outline"
+          type="button"
+          class="wide google"
+          [loading]="busy() === 'google'"
+          (click)="withGoogle()"
+        >
+          <img src="brand/google-g.svg" alt="" />Continue with Google
+        </button>
+        <p class="or">or with your email</p>
+      </div>
+    }
+
+    <form class="form rise" style="--i: 5" novalidate (submit)="submit($event)">
+      <div class="reveal" [class.open]="signup()" [attr.inert]="signup() ? null : ''">
+        <div class="reveal-inner">
+          <div class="field">
+            <label for="auth-name">Your name</label>
+            <div class="control">
+              <input
+                #nameField
+                id="auth-name"
+                type="text"
+                autocomplete="name"
+                [value]="name()"
+                [attr.aria-invalid]="errors().name ? true : null"
+                [attr.aria-describedby]="errors().name ? 'auth-name-error' : null"
+                (input)="name.set(nameField.value)"
+              />
+            </div>
+            @if (errors().name; as message) {
+              <p id="auth-name-error" class="message error">{{ message }}</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="auth-email">Email</label>
+        <div class="control">
+          <input
+            #emailField
+            id="auth-email"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            spellcheck="false"
+            [value]="email()"
+            [attr.aria-invalid]="errors().email ? true : null"
+            [attr.aria-describedby]="errors().email ? 'auth-email-error' : null"
+            (input)="email.set(emailField.value)"
+          />
+        </div>
+        @if (errors().email; as message) {
+          <p id="auth-email-error" class="message error">{{ message }}</p>
+        }
+      </div>
+
+      <div class="reveal" [class.open]="signup()" [attr.inert]="signup() ? null : ''">
+        <div class="reveal-inner">
+          <div class="field">
+            <label for="auth-phone">Phone number (optional)</label>
+            <div class="control">
+              <input
+                #phoneField
+                id="auth-phone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                [value]="phone()"
+                [attr.aria-invalid]="errors().phone ? true : null"
+                [attr.aria-describedby]="errors().phone ? 'auth-phone-error' : 'auth-phone-hint'"
+                (input)="phone.set(phoneField.value)"
+              />
+            </div>
+            @if (errors().phone; as message) {
+              <p id="auth-phone-error" class="message error">{{ message }}</p>
+            } @else {
+              <p id="auth-phone-hint" class="message">
+                You’ll need it to order, so your rider can call you.
+              </p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="auth-password">Password</label>
+        <div class="control">
+          <input
+            #passwordField
+            id="auth-password"
+            [type]="shown() ? 'text' : 'password'"
+            [attr.autocomplete]="signup() ? 'new-password' : 'current-password'"
+            [value]="password()"
+            [attr.aria-invalid]="errors().password ? true : null"
+            [attr.aria-describedby]="
+              errors().password ? 'auth-password-error' : signup() ? 'auth-password-hint' : null
+            "
+            (input)="password.set(passwordField.value)"
+          />
+          <button
+            type="button"
+            class="eye"
+            aria-label="Show password"
+            [attr.aria-pressed]="shown()"
+            (click)="shown.set(!shown())"
+          >
+            @if (shown()) {
+              <svg lucideEyeOff aria-hidden="true"></svg>
+            } @else {
+              <svg lucideEye aria-hidden="true"></svg>
+            }
+          </button>
+        </div>
+        @if (errors().password; as message) {
+          <p id="auth-password-error" class="message error">{{ message }}</p>
+        } @else if (signup()) {
+          <p id="auth-password-hint" class="message">At least {{ minPassword }} characters.</p>
+        }
+      </div>
+
+      @if (error(); as message) {
+        <p class="alert" role="alert">
+          <svg lucideCircleAlert aria-hidden="true"></svg>{{ message }}
+        </p>
+      }
+
+      <button uiButton="primary" type="submit" class="wide submit" [loading]="busy() === 'form'">
+        @if (busy() === 'form') {
+          {{ signup() ? 'Creating your account…' : 'Signing in…' }}
+        } @else {
+          {{ signup() ? 'Create account' : 'Sign in' }}
+        }
+      </button>
+    </form>
+  </div>
+
+  <section class="demo rise" style="--i: 6" aria-labelledby="demo-title">
+    <p id="demo-title" class="demo-title">Just looking? Try the live demo as</p>
+    <div class="roles">
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Dispatcher'"
+        (click)="tryDemo('Dispatcher')"
+      >
+        <svg lucideLayoutDashboard aria-hidden="true"></svg>Dispatcher
+      </button>
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Customer'"
+        (click)="tryDemo('Customer')"
+      >
+        <svg lucideShoppingBag aria-hidden="true"></svg>Customer
+      </button>
+      <button
+        uiButton="secondary"
+        type="button"
+        [loading]="busy() === 'Rider'"
+        (click)="tryDemo('Rider')"
+      >
+        <svg lucideBike aria-hidden="true"></svg>Rider
+      </button>
+    </div>
+  </section>
+</main>
+
+<app-auth-tour class="tour" [band]="layout.compact()" [twoUp]="twoUp()" />

@@ -1,0 +1,12 @@
+/* The loader over the pages fades in and out, at the panel's pace. */
+.boot-in {
+  animation: boot-fade var(--duration-base) var(--ease-enter);
+}
+.boot-out {
+  animation: boot-fade var(--duration-base) var(--ease-exit) reverse;
+}
+@keyframes boot-fade {
+  from {
+    opacity: 0;
+  }
+}

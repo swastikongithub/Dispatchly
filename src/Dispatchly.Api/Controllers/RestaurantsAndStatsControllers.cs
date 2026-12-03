@@ -17,15 +17,32 @@ public sealed class RestaurantsController(RestaurantQueries restaurants) : Contr
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<NearbyRestaurant>>> Near([FromQuery] string near, CancellationToken ct)
     {
-        if (!TryParse(near, out var point))
+        if (!NearQuery.TryParse(near, out var point))
         {
-            ModelState.AddModelError(nameof(near), "Use \"lat,lng\" in degrees, e.g. 28.6315,77.2167.");
+            ModelState.AddModelError(nameof(near), NearQuery.Format);
             return ValidationProblem(ModelState);
         }
         return Ok(await restaurants.NearAsync(point, ct));
     }
 
-    private static bool TryParse(string? value, out GeoPoint point)
+}
+
+[ApiController]
+[Route("api/v1/stats")]
+[Authorize(Roles = nameof(Role.Dispatcher))]
+public sealed class StatsController(StatsQueries stats) : ControllerBase
+{
+    /// <summary>The dashboard's top-bar stats: riders online, active orders, average delivery, running late.</summary>
+    [HttpGet("live")]
+    public Task<LiveStats> Live(CancellationToken ct) => stats.LiveAsync(ct);
+}
+
+/// <summary>A <c>near</c> query: "lat,lng" in degrees.</summary>
+internal static class NearQuery
+{
+    public const string Format = "Use \"lat,lng\" in degrees, e.g. 28.6315,77.2167.";
+
+    public static bool TryParse(string? value, out GeoPoint point)
     {
         point = default;
         var parts = value?.Split(',', StringSplitOptions.TrimEntries);
@@ -39,14 +56,4 @@ public sealed class RestaurantsController(RestaurantQueries restaurants) : Contr
         point = new GeoPoint(latitude, longitude);
         return true;
     }
-}
-
-[ApiController]
-[Route("api/v1/stats")]
-[Authorize(Roles = nameof(Role.Dispatcher))]
-public sealed class StatsController(StatsQueries stats) : ControllerBase
-{
-    /// <summary>The dashboard's top-bar stats: riders online, active orders, average delivery, running late.</summary>
-    [HttpGet("live")]
-    public Task<LiveStats> Live(CancellationToken ct) => stats.LiveAsync(ct);
 }

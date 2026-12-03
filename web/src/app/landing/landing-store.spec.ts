@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ApiClient, type Api } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { DemoCustomer } from '../core/auth/demo-customer';
 import { tokens } from '../tokens';
 import type { OrderDetails } from '../tracking/tracking-flow';
 import { TrackingStore } from '../tracking/tracking-store';
@@ -32,7 +32,7 @@ describe('LandingStore', () => {
         LandingStore,
         TrackingStore,
         { provide: ApiClient, useValue: {} },
-        { provide: DemoSession, useValue: {} },
+        { provide: DemoCustomer, useValue: {} },
       ],
     });
     return TestBed.inject(LandingStore);

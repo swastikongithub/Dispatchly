@@ -10,7 +10,7 @@ namespace Dispatchly.Application.Abstractions;
 /// </summary>
 public interface ISimulationReader
 {
-    /// <summary>The restaurants and customers orders can come from.</summary>
+    /// <summary>The restaurants and customers orders can come from: customers with an account order for themselves.</summary>
     Task<SimulationCity> CityAsync(CancellationToken ct);
 
     /// <summary>Every rider with their active task, if any.</summary>
@@ -21,7 +21,10 @@ public sealed record SimulationCity(IReadOnlyList<SimulatedRestaurant> Restauran
 
 public sealed record SimulatedRestaurant(int Id, string Area, GeoPoint Location, IReadOnlyList<string> MenuItemIds);
 
-public sealed record SimulatedRider(int Id, RiderStatus Status, GeoPoint Location, double Bearing, SimulatedTask? Task);
+/// <param name="HasAccount">
+/// A rider a dispatcher added is a person: like the demo rider, only they go on and off shift.
+/// </param>
+public sealed record SimulatedRider(int Id, RiderStatus Status, GeoPoint Location, double Bearing, SimulatedTask? Task, bool HasAccount = false);
 
 /// <summary>
 /// A rider's active order. The simulator plays the customer at the door too, so it knows the

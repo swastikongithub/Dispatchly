@@ -6,6 +6,7 @@ using Dispatchly.Infrastructure.Data;
 using Dispatchly.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,11 +19,13 @@ namespace Dispatchly.IntegrationTests.Support;
 public sealed class TestApp : WebApplicationFactory<Program>
 {
     private readonly IReadOnlyDictionary<string, string?> _settings;
+    private readonly Action<IServiceCollection>? _services;
 
-    private TestApp(string connectionString, IReadOnlyDictionary<string, string?> settings)
+    private TestApp(string connectionString, IReadOnlyDictionary<string, string?> settings, Action<IServiceCollection>? services)
     {
         ConnectionString = connectionString;
         _settings = settings;
+        _services = services;
     }
 
     public string ConnectionString { get; }
@@ -30,16 +33,20 @@ public sealed class TestApp : WebApplicationFactory<Program>
     public static async Task<TestApp> StartAsync(
         PostgisServer postgis,
         Seed seed,
-        IReadOnlyDictionary<string, string?>? settings = null)
+        IReadOnlyDictionary<string, string?>? settings = null,
+        Action<IServiceCollection>? services = null)
     {
         var connectionString = await postgis.CreateDatabaseAsync(seed, TestContext.Current.CancellationToken);
-        return Start(connectionString, settings);
+        return Start(connectionString, settings, services);
     }
 
     /// <summary>Another API instance on the same database, as when the API is scaled out.</summary>
-    public static TestApp Start(string connectionString, IReadOnlyDictionary<string, string?>? settings = null)
+    public static TestApp Start(
+        string connectionString,
+        IReadOnlyDictionary<string, string?>? settings = null,
+        Action<IServiceCollection>? services = null)
     {
-        var app = new TestApp(connectionString, settings ?? new Dictionary<string, string?>());
+        var app = new TestApp(connectionString, settings ?? new Dictionary<string, string?>(), services);
         _ = app.Server;
         return app;
     }
@@ -59,6 +66,10 @@ public sealed class TestApp : WebApplicationFactory<Program>
         }
         // appsettings.json sets Default to Information; warnings and errors are enough here.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        if (_services is not null)
+        {
+            builder.ConfigureTestServices(_services);
+        }
     }
 
     public HttpClient Client(string? token = null)

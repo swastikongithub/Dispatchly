@@ -1,6 +1,7 @@
 /*
  * Order placement (PLAN.md §5.5): the tracking screen's light map, floating buttons and sheet
  * (designs/html/tracking.html), built from the system. Values come from design-tokens.json.
+ * The home page shares this file; the order page's own steps are in order-steps.css.
  */
 
 :host {
@@ -19,7 +20,7 @@
   z-index: 0;
 }
 
-/* Back, the order pill and (for balance) an empty slot, as tracking's back / pill / help. */
+/* Back, the order pill and the account, as tracking's back / pill / help. */
 .top-bar {
   position: absolute;
   top: var(--spacing-phone-overlay-inset);
@@ -34,21 +35,12 @@
 .top-bar > * {
   pointer-events: auto;
 }
+/* The account menu opens over the sheet. */
+.top-bar:has([role='dialog']) {
+  z-index: 3;
+}
 .top-bar.beside-panel {
   left: calc(var(--spacing-phone-overlay-inset) * 2 + var(--spacing-tracking-desktop-sheet-width));
-}
-.title-pill {
-  background: var(--ui-surface);
-  border-radius: var(--radius-pill);
-  padding: var(--spacing-9) var(--spacing-14);
-  font-size: var(--text-ui);
-  font-weight: var(--font-weight-semibold);
-  box-shadow: var(--ui-floating-shadow);
-  font-variant-numeric: tabular-nums;
-}
-.balance {
-  width: var(--spacing-floating-button);
-  pointer-events: none;
 }
 
 /* Phones: the sheet stops below the top bar. */
@@ -122,23 +114,6 @@
   color: var(--ui-text-secondary);
 }
 
-/* The saved address, in the delivery code card's frame. */
-.card {
-  display: flex;
-  flex-direction: column;
-  border: var(--border-width-hairline) solid var(--ui-surface-border);
-  border-radius: var(--radius-card-small);
-  padding: var(--spacing-12) var(--spacing-14);
-}
-.card-title {
-  font-size: var(--text-ui);
-  font-weight: var(--font-weight-semibold);
-}
-.card-sub {
-  font-size: var(--text-meta);
-  color: var(--ui-text-secondary);
-}
-
 .wide {
   width: 100%;
 }
@@ -155,11 +130,6 @@
 .item:first-child {
   padding-top: 0;
 }
-.item-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
 .item-name {
   font-size: var(--text-body-small);
   font-weight: var(--font-weight-semibold);
@@ -169,68 +139,9 @@
   color: var(--ui-text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.stepper {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
-}
-.quantity {
-  min-width: var(--spacing-16);
-  text-align: center;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* "Deliver to Home · Change ›", in the order summary row's style ("Details ›"). */
-.link-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-12);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--duration-instant) var(--ease-standard);
-}
-.link-row:active {
-  transform: scale(var(--scale-press));
-}
-.link-title {
-  display: block;
-  font-size: var(--text-body-small);
-  font-weight: var(--font-weight-semibold);
-}
-.link-sub {
-  font-size: var(--text-meta);
-  color: var(--ui-text-secondary);
-}
-.link {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  font-size: var(--text-ui);
-  font-weight: var(--font-weight-semibold);
-  color: var(--ui-accent-text);
-}
-.link svg {
-  width: var(--icon-size-16);
-  height: var(--icon-size-16);
-}
 
 .place {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
-}
-.error {
-  margin: 0;
-  font-size: var(--text-ui);
-  color: var(--ui-late-text);
 }

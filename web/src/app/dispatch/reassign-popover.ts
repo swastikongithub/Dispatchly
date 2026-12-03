@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient, problemOf, type Api } from '../core/api/api-client';
-import { Avatar, Button } from '../ui';
+import { Avatar, Button, Loader } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { km } from './queue';
 
@@ -27,21 +27,26 @@ const WIDEST_RADIUS_M = 5_000;
  */
 @Component({
   selector: 'app-reassign-popover',
-  imports: [Avatar, Button],
+  imports: [Avatar, Button, Loader],
   template: `
     <h3 class="title" [id]="titleId">Reassign order #{{ code() }}?</h3>
     @switch (phase()) {
       @case ('loading') {
-        <p class="lead ui-skeleton">It goes to the nearest free rider.</p>
-        <ul aria-hidden="true">
-          @for (row of placeholders; track row) {
-            <li>
-              <ui-avatar name="Rider" size="sm" [loading]="true" />
-              <span class="who ui-skeleton">Rider name</span>
-              <span class="distance ui-skeleton">0.0 km</span>
-            </li>
-          }
-        </ul>
+        <div class="ui-loading">
+          <div class="ui-loading-room" aria-hidden="true">
+            <p class="lead ui-skeleton">It goes to the nearest free rider.</p>
+            <ul>
+              @for (row of placeholders; track row) {
+                <li>
+                  <ui-avatar name="Rider" size="sm" [loading]="true" />
+                  <span class="who ui-skeleton">Rider name</span>
+                  <span class="distance ui-skeleton">0.0 km</span>
+                </li>
+              }
+            </ul>
+          </div>
+          <ui-loader class="ui-loading-over" label="Finding free riders" />
+        </div>
       }
       @case ('ready') {
         @if (candidates().length) {
@@ -73,7 +78,8 @@ const WIDEST_RADIUS_M = 5_000;
           #confirm
           type="button"
           uiButton="primary"
-          [loading]="phase() === 'loading' || sending()"
+          [loading]="sending()"
+          [unavailable]="phase() === 'loading'"
           (click)="send()"
         >
           {{ confirmLabel() }}
@@ -197,7 +203,7 @@ export class ReassignPopover {
   }
 
   protected async send(): Promise<void> {
-    if (this.sending()) return;
+    if (this.sending() || this.phase() !== 'ready') return;
     this.sending.set(true);
     try {
       const order = await firstValueFrom(

@@ -26,15 +26,28 @@ public sealed class JwtOptions
 
 public static class ClaimNames
 {
+    /// <summary>The account's id. Demo sessions (PLAN.md §1.3) have none.</summary>
+    public const string UserId = "user_id";
+
     public const string Role = "role";
     public const string Name = "name";
     public const string RiderId = "rider_id";
     public const string CustomerId = "customer_id";
 }
 
-public static class DemoAuth
+public static class Policies
 {
-    public static IServiceCollection AddDemoAuth(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// Signed into an account of their own, not a demo session: the demo's accounts are everyone's,
+    /// so they can't add riders or change what the next visitor sees.
+    /// </summary>
+    public const string Account = "account";
+}
+
+/// <summary>JWT bearer for every caller: demo sessions and accounts alike, on the web and on the phone.</summary>
+public static class Auth
+{
+    public static IServiceCollection AddDispatchlyAuth(this IServiceCollection services, IConfiguration configuration)
     {
         var jwt = configuration.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
         if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
@@ -73,8 +86,10 @@ public static class DemoAuth
                     },
                 };
             });
-        services.AddAuthorization();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.Account, policy => policy.RequireClaim(ClaimNames.UserId));
         services.AddSingleton<TokenIssuer>();
+        services.AddGoogleSignIn(configuration);
         return services;
     }
 
@@ -91,6 +106,9 @@ public static class DemoAuth
     public static int CustomerId(this ClaimsPrincipal user) =>
         IdClaim(user, ClaimNames.CustomerId) ?? throw new InvalidOperationException("No customer_id claim.");
 
+    /// <summary>The account signed in; null in a demo session.</summary>
+    public static int? UserId(this ClaimsPrincipal user) => IdClaim(user, ClaimNames.UserId);
+
     private static int? IdClaim(ClaimsPrincipal user, string type) =>
         int.TryParse(user.FindFirstValue(type), out var id) ? id : null;
 }
@@ -99,13 +117,17 @@ public sealed class TokenIssuer(JwtOptions options, TimeProvider clock)
 {
     private readonly JsonWebTokenHandler _handler = new();
 
-    public (string Token, DateTimeOffset ExpiresAt) Issue(Role role, string name, int? riderId = null, int? customerId = null)
+    /// <summary>A token for an account (<paramref name="userId"/>), or for a demo session without one.</summary>
+    public (string Token, DateTimeOffset ExpiresAt) Issue(Role role, string name, int? riderId = null, int? customerId = null, int? userId = null)
     {
         var now = clock.GetUtcNow();
         var expiresAt = now + options.Lifetime;
         var claims = new Dictionary<string, object>
         {
-            [JwtRegisteredClaimNames.Sub] = riderId is { } r ? $"rider:{r}" : customerId is { } c ? $"customer:{c}" : "dispatcher:demo",
+            [JwtRegisteredClaimNames.Sub] = userId is { } u ? $"user:{u}"
+                : riderId is { } r ? $"rider:{r}"
+                : customerId is { } c ? $"customer:{c}"
+                : "dispatcher:demo",
             [ClaimNames.Role] = role.ToString(),
             [ClaimNames.Name] = name,
         };
@@ -116,6 +138,10 @@ public sealed class TokenIssuer(JwtOptions options, TimeProvider clock)
         if (customerId is { } customer)
         {
             claims[ClaimNames.CustomerId] = customer;
+        }
+        if (userId is { } user)
+        {
+            claims[ClaimNames.UserId] = user;
         }
         var token = _handler.CreateToken(new SecurityTokenDescriptor
         {

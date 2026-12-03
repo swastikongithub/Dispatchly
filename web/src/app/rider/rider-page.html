@@ -39,11 +39,12 @@
 <ng-template #content>
   @switch (store.phase()) {
     @case ('loading') {
-      <header class="head" uiSheetPeek aria-busy="true">
-        <div>
+      <header class="head ui-loading" uiSheetPeek aria-busy="true">
+        <div class="ui-loading-room" aria-hidden="true">
           <h1 class="title"><span class="ui-skeleton">Waiting for orders</span></h1>
           <p class="sub"><span class="ui-skeleton">Go online to get orders.</span></p>
         </div>
+        <ui-loader class="ui-loading-over middle" label="Loading your day" />
       </header>
     }
     @case ('failed') {

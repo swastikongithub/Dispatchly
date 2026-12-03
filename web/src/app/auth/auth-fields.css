@@ -1,0 +1,165 @@
+/* The form's fields (§5.5): 48 px, the input colour and the focus ring of the search field. */
+.form {
+  display: flex;
+  flex-direction: column;
+}
+.field + .field {
+  margin-top: var(--spacing-18);
+}
+label {
+  display: block;
+  margin-bottom: var(--spacing-8);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-dark-text-secondary-alt);
+}
+.control {
+  display: flex;
+  align-items: center;
+  height: var(--spacing-action-button-tall);
+  background: var(--ui-input);
+  border: var(--border-width-hairline) solid var(--ui-input-border);
+  border-radius: var(--radius-control);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.control:hover {
+  border-color: var(--ui-kbd-border);
+}
+.control:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--ui-focus);
+  outline-offset: var(--focus-offset);
+}
+.control:has([aria-invalid='true']) {
+  border-color: var(--ui-late);
+}
+input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--spacing-14);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--text-body);
+}
+/* The browser's autofill keeps to the field's colours. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ui-text-primary);
+  caret-color: var(--ui-text-primary);
+  box-shadow: inset 0 0 0 var(--spacing-action-button-tall) var(--ui-input);
+}
+.eye {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-min-touch-target);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+.eye:hover {
+  color: var(--ui-text-primary);
+}
+.eye svg {
+  width: var(--icon-size-18);
+  height: var(--icon-size-18);
+}
+.message {
+  margin-top: var(--spacing-8);
+  font-size: var(--text-meta);
+  color: var(--color-dark-text-tertiary);
+}
+.message.error {
+  color: var(--ui-late-text);
+}
+/* Away from the sign-in page (the account menu, the order summary): the page theme's text colour. */
+.themed label,
+.themed .message:not(.error) {
+  color: var(--ui-text-secondary);
+}
+.alert {
+  display: flex;
+  gap: var(--spacing-8);
+  margin-top: var(--spacing-18);
+  padding: var(--spacing-12) var(--spacing-14);
+  border-radius: var(--radius-control);
+  background: var(--ui-late-tint);
+  color: var(--ui-late-text);
+  font-size: var(--text-ui);
+  line-height: var(--text-body-small--line-height);
+}
+.alert svg {
+  flex: none;
+  width: var(--icon-size-16);
+  height: var(--icon-size-16);
+  margin-top: var(--spacing-2);
+}
+.submit {
+  margin-top: var(--spacing-24);
+}
+
+/* What only signing up asks for opens and closes in place, without a jump. */
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--duration-panel) var(--ease-standard),
+    opacity var(--duration-panel) var(--ease-standard);
+}
+.reveal.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+/* Room for the focus ring, which the clip would otherwise cut. */
+.reveal-inner {
+  min-height: 0;
+  overflow: hidden;
+  margin: calc(var(--spacing-4) * -1);
+  padding: var(--spacing-4);
+}
+.form .reveal-inner .field {
+  padding-bottom: var(--spacing-18);
+}
+/* The phone opens between two fields: its room goes above it, and the next field keeps its own. */
+.field + .reveal .reveal-inner .field {
+  padding: var(--spacing-18) 0 0;
+}
+.field + .reveal + .field {
+  margin-top: var(--spacing-18);
+}
+/* Under the tabs, so a rider reads it before filling anything in. */
+.rider-note {
+  display: flex;
+  gap: var(--spacing-12);
+  margin-top: var(--spacing-16);
+  padding: var(--spacing-12) var(--spacing-14);
+  border-radius: var(--radius-item);
+  background: var(--ui-raised-soft);
+  font-size: var(--text-ui);
+  line-height: var(--text-body-small--line-height);
+  color: var(--color-dark-text-secondary-alt);
+}
+.rider-note svg {
+  flex: none;
+  width: var(--icon-size-18);
+  height: var(--icon-size-18);
+  margin-top: var(--spacing-2);
+  color: var(--ui-accent);
+}
+.rider-note strong {
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-primary);
+}
+.rider-note a {
+  color: var(--ui-text-primary);
+  text-underline-offset: var(--spacing-3);
+}

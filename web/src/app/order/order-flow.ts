@@ -1,4 +1,5 @@
 import type { Api } from '../core/api/api-client';
+import { clockTime } from '../dispatch/queue';
 import { distance, type LngLat } from '../dispatch/route-geometry';
 
 /**
@@ -12,12 +13,22 @@ export type MenuEntry = Api['MenuEntry'];
 export type Address = Api['CustomerAddress'];
 export type Payment = Api['PaymentMethod'];
 export type PlaceOrder = Api['PlaceOrderRequest'];
+/** One of the customer's orders still under way. */
+export type LiveOrder = Api['OrderSummary'];
 
 /** Quantities by menu item id. Items not in it aren't in the order. */
 export type Cart = Readonly<Record<string, number>>;
 
 /** The most of one item the server takes (Order.MaxQuantity). */
 export const MAX_QUANTITY = 20;
+
+/** The most addresses a customer keeps (Customer.MaxAddresses). */
+export const MAX_ADDRESSES = 10;
+
+/** Address names match in any case, as the server matches them. */
+export function sameLabel(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
 
 /** `cart` with `id` set to `quantity` (0 takes it out), kept within what the server takes. */
 export function withQuantity(cart: Cart, id: string, quantity: number): Cart {
@@ -45,6 +56,40 @@ export function rupees(paise: number): string {
 /** "1 item", "2 items", as in the tracking summary. */
 export function itemsLabel(count: number): string {
   return `${count} ${count === 1 ? 'item' : 'items'}`;
+}
+
+/**
+ * Under an order still under way, on the order page: "Order #DL-4823 · Arriving at 8:42 PM", or
+ * tracking's "Finding the nearest rider…" until one takes it.
+ */
+export function liveOrderLine(order: LiveOrder): string {
+  const where =
+    order.status === 'Searching'
+      ? 'Finding the nearest rider…'
+      : `Arriving at ${clockTime(order.estimatedDeliveryAt)}`;
+  return `Order #${order.code} · ${where}`;
+}
+
+/**
+ * How far the orders under way have come, 0 to 1: each from when it was placed to when it's
+ * expected, then the average of them. One past its time counts as there.
+ */
+export function ordersProgress(orders: readonly LiveOrder[], now: number): number {
+  if (orders.length === 0) return 0;
+  const sum = orders.reduce((total, order) => {
+    const placed = Date.parse(order.createdAt);
+    const span = Date.parse(order.estimatedDeliveryAt) - placed;
+    return total + (span > 0 ? Math.min(1, Math.max(0, (now - placed) / span)) : 1);
+  }, 0);
+  return sum / orders.length;
+}
+
+/** What the home page's progress mark reads out: the order, or how many and how far on average. */
+export function ordersProgressLabel(orders: readonly LiveOrder[], progress: number): string {
+  const percent = `${Math.round(progress * 100)}% of the way`;
+  return orders.length === 1
+    ? `${liveOrderLine(orders[0])} · ${percent}`
+    : `${orders.length} orders on the way · ${percent}, on average`;
 }
 
 /** `POST /orders`: the cart's lines in menu order, delivered to `pin` at the saved `address`. */

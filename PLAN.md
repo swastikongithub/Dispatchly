@@ -165,7 +165,13 @@ dispatchly/
 ## 3.4 API (`/api/v1`, JSON, JWT)
 | Method + path | Who | Purpose |
 |---|---|---|
-| `POST /auth/demo` `{role}` | anyone | One-click demo sign-in, returns a JWT |
+| `POST /auth/demo` `{role}` | anyone | One-click demo sign-in, returns a session with `demo: true` |
+| `POST /auth/register` `{name, email, password, phone?}` | anyone | Sign up. Customers only: riders are added by a dispatcher, dispatchers are seeded |
+| `POST /auth/login` `{email, password}` | anyone | Sign in as a customer, rider or dispatcher. Five wrong passwords lock the account for 5 min |
+| `GET /auth/google` | anyone | The Google client ID for the sign-in popup, or null when Google isn't set up |
+| `POST /auth/google` `{code}` | anyone | Sign in with Google: into the account with that Google account or email, else a new customer |
+| `GET /me`, `PATCH /me` `{phone}` | signed in / customer account | Who is signed in; a customer adds the phone number they need before ordering |
+| `POST /riders` | dispatcher account | Add a rider and the account they sign in with |
 | `GET /live/snapshot` | dispatcher | All riders, active orders and stats for the first paint |
 | `GET /live/public` | anyone | Read-only rider positions + headline stats for the landing hero (no personal data) |
 | `GET /orders?status=&late=` | dispatcher | Order queue |
@@ -380,6 +386,18 @@ Each screen = its design + the behaviour below. Sample values in the designs (na
 | Analytics `/dispatch/analytics` | Dark panels, 3–4 charts (delivery time distribution, orders per hour, rider utilisation) in token colours, no chart junk |
 | 404 / error page | Landing typography: "This page took a wrong turn." + a button home |
 | Rider drop step | Same as the pickup sheet with different fields (§5.4) |
+| Account menu (approved 2026-12-02) | The avatar in each top bar opens a small panel: name and role, a customer's phone number, a dispatcher's Add rider, Sign out. On the dashboard it opens where Support does |
+| Add rider (dispatcher, approved 2026-12-02) | A dark panel where Support opens: name, email, phone, vehicle and plate side by side, a password; then "{name} can sign in now." with Add another and Done |
+| Phone number at ordering (approved 2026-12-02) | An account without a phone number gets a phone field above "Place order"; it's saved to the account before the order goes |
+| Landing header when signed in (approved 2026-12-02) | Sign in and Sign up give way to a link to the person's own page and the account menu |
+| Home page `/home` (approved 2026-12-02) | Open to anyone, and where signing out lands. A customer starts here after signing in, and Back from the order and tracking pages returns here. Signed in, the browser's Back and Forward never show the landing page: they go to the person's own page instead. A visitor can still go Back from signing in to it. The order page's light map and panel list the restaurants near the demo customer's address; one opens its menu, and ordering from it asks a visitor to sign in first |
+| First address (approved 2026-12-02) | A new account's order page starts with "Where should we deliver?": move the map to put the pin on the door, type the house and street, Save address. It's saved as Home |
+| Settings (approved 2026-12-03) | The name with the phone number and email under it, a customer's phone number and saved addresses, and Sign out. On desktop they open inside the account menu, in its place; below 1024px they're a page of their own, `/settings`, in the person's own theme, and an address opened from it comes back to it. Built from the support panel's head and rows |
+| Saved addresses (approved 2026-12-03) | Home, Work or a name, with Add address at the foot. "Delivering to … · Change" on the order page chooses one; Settings edits or deletes one on the order page's map, where its pin is moved |
+| Address search (approved 2026-12-03) | Places in Delhi listed as you type, nearest first (OpenStreetMap, via Photon); one puts the pin on it, and the map fine-tunes it |
+| Loader (approved 2026-12-03) | The brand mark, its orange dot riding round the ring while something loads: 40px for a page, 28px over a list, 16px in a busy button. The page shown before the app starts draws the same one |
+| Orders on the way (approved 2026-12-03) | Above the order page's restaurants, a card for each of the customer's orders still under way: the restaurant, "Order #… · Arriving at …" and Track |
+| Home page logo and progress mark (approved 2026-12-03) | In the home page's top bar, always: the brand mark and "Dispatchly" in a pill. With no order on the way it's the brand logo as everywhere else, the dot up and to the right, and leads nowhere. When a customer has an order under way, the dot goes back up to the top and rides round the ring as far as the order has come (the average of several), the ring filling orange behind it, so it reads as the order's progress; it links to tracking, or to the order page for several. The first time an order is shown in a browser, the dot goes the whole way round once first, the ring filling orange behind it, then the orange fades and it rides round as far as the order has come. When none is left (delivered, or signed out), the orange fades and the dot goes round to its place in the logo, the nearer way. With reduced motion it goes straight there. Beside a dispatcher's or rider's wider button, below 390px, it's the mark alone, round, as the dashboard's logo is there. It gives its place to the back button while a restaurant's menu is open |
 
 **Rule:** for each of these, show screenshots at 1440 and 390 px and wait for approval before the polish pass.
 
@@ -440,7 +458,7 @@ Each phase ends with its **"done when"** check. UI phases also pass the fidelity
 | W5 | **Customer flow** | Order placement (§5.5, approved first) + tracking (§5.3) | Matches `tracking.png`, the full order-to-delivery flow works on a phone |
 | W6 | **Rider app** | §5.4 incl. drop step + slide to confirm | Matches `rider.png`, the full pickup → delivery flow works with touch and keyboard |
 | W7 | **Landing** | §5.1 with live data and scroll motion | Matches `landing.png`, Lighthouse ≥ 90, works at 360 px |
-| W8 | Auth + demo roles | Identity accounts, web role guards, the role picker and one-click demo sign-in in the UI (the API's JWT and `POST /auth/demo` arrive in W2) | Each role sees only its screens, and a new visitor reaches the live demo in 1 click |
+| W8 | Auth + demo roles | Identity accounts, web role guards, the role picker and one-click demo sign-in in the UI (the API's JWT and `POST /auth/demo` arrive in W2). Customer sign-up with an optional phone, Google sign-in, riders added by a dispatcher and the sign-in page with its tour (approved 2026-11-29) | Each role sees only its screens, and a new visitor reaches the live demo in 1 click |
 | W9 | Realism | OSRM (Delhi-clipped extract) routes + ETAs, Redis live positions + backplane, zones | Riders follow real roads, and ETAs come from routes |
 | W10 | **Polish pass** | Every state in §5, reduced motion, a11y audit (axe + keyboard), perf budgets (§6.4), §11 items | Nothing frozen, blank or jumpy anywhere, and every budget is met |
 | W11 | Ship | Production Compose, deployment, README (architecture diagram, GIFs, 45 s demo video), k6 load test results | A public link works and the README shows *measured* numbers |

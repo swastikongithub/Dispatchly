@@ -27,7 +27,9 @@ const isApple =
         autocomplete="off"
         (input)="value.set(input.value)"
       />
-      <kbd>{{ shortcut }}</kbd>
+      @if (keyboardShortcut()) {
+        <kbd>{{ shortcut }}</kbd>
+      }
     </label>
   `,
   host: {
@@ -120,6 +122,8 @@ export class SearchField {
   readonly expanded = input(false);
   readonly controls = input<string | null>(null);
   readonly activeDescendant = input<string | null>(null);
+  /** Ctrl K / ⌘K focuses it, as the page's search. Off for a search that's part of a form. */
+  readonly keyboardShortcut = input(true);
 
   protected readonly shortcut = isApple ? '⌘K' : 'Ctrl K';
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
@@ -133,6 +137,7 @@ export class SearchField {
   }
 
   protected onShortcut(event: KeyboardEvent): void {
+    if (!this.keyboardShortcut()) return;
     if (event.key.toLowerCase() === 'k' && (isApple ? event.metaKey : event.ctrlKey)) {
       event.preventDefault();
       this.focus();

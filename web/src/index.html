@@ -11,6 +11,15 @@
     <link rel="manifest" href="manifest.webmanifest" />
   </head>
   <body>
-    <app-root></app-root>
+    <!-- Until the app starts: the loader (ui/loader.ts), drawn from the brand mark's tokens. -->
+    <app-root>
+      <div class="ui-boot" role="status">
+        <svg class="ui-loader" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" stroke-width="2" fill="none" stroke="currentColor" />
+          <circle class="ui-loader-dot" cx="18" cy="6" r="3.4" stroke-width="1.6" />
+        </svg>
+        <span class="sr-only">Loading Dispatchly</span>
+      </div>
+    </app-root>
   </body>
 </html>

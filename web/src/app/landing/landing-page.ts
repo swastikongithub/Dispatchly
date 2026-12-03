@@ -10,9 +10,12 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
+import { AccountMenu } from '../account/account-menu';
+import { AuthSession, type Role } from '../core/auth/auth-session';
+import { provideDemoCustomer } from '../core/auth/demo-customer';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
-import { prefersReducedMotion } from '../ui/motion';
+import { entered, prefersReducedMotion } from '../ui/motion';
 import { AssignSection } from './assign-section';
 import { DeviceFrames } from './device-frames';
 import { HeroMap } from './hero-map';
@@ -24,6 +27,13 @@ import { LandingMotion } from './landing-motion';
 import { LandingSpecs } from './landing-specs';
 import { LandingStore } from './landing-store';
 
+/** The header's way back in for whoever is signed in. */
+const OWN_PAGE: Record<Role, { link: string; label: string }> = {
+  Dispatcher: { link: '/dispatch', label: 'Open dashboard' },
+  Customer: { link: '/order', label: 'New order' },
+  Rider: { link: '/rider', label: 'Open rider app' },
+};
+
 /**
  * The landing page `/` (PLAN.md §5.1, design `landing.png`): the pitch, the running city on a
  * live map, its numbers, then how it works, the assignment, the three screens and the specs.
@@ -32,6 +42,7 @@ import { LandingStore } from './landing-store';
 @Component({
   selector: 'app-landing-page',
   imports: [
+    AccountMenu,
     AssignSection,
     DeviceFrames,
     Button,
@@ -43,15 +54,22 @@ import { LandingStore } from './landing-store';
     Stat,
     Wordmark,
   ],
-  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion],
+  providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion, ...provideDemoCustomer()],
   templateUrl: './landing-page.html',
-  styleUrl: './landing-page.css',
+  styleUrls: ['./landing-page.css', './landing-header.css'],
   host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
 })
 export class LandingPage {
   protected readonly store = inject(LandingStore);
   protected readonly layout = inject(LandingLayout);
   protected readonly links = LINKS;
+
+  /** Signed in: the header goes to their own page in place of Sign in and Sign up. */
+  private readonly session = inject(AuthSession);
+  protected readonly ownPage = computed(() => {
+    const role = this.session.current()?.role;
+    return role ? OWN_PAGE[role] : null;
+  });
 
   /** Until the strip scrolls into view, every digit reads 0, then each rolls up to its value. */
   private readonly counted = signal(prefersReducedMotion());
@@ -107,17 +125,4 @@ export class LandingPage {
       destroyRef.onDestroy(() => seen.disconnect());
     });
   }
-}
-
-/** Once `el`'s entrance has finished; at once if it has none. */
-function entered(el: HTMLElement): Promise<void> {
-  if (!el.getAnimations().length) return Promise.resolve();
-  return new Promise((resolve) => {
-    const end = (event: AnimationEvent) => {
-      if (event.target !== el) return;
-      el.removeEventListener('animationend', end);
-      resolve();
-    };
-    el.addEventListener('animationend', end);
-  });
 }

@@ -3,7 +3,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideLucideConfig } from '@lucide/angular';
 import { routes } from './app.routes';
-import { authInterceptor } from './core/auth/demo-session';
+import { authInterceptor } from './core/auth/auth-session';
 import { tokens } from './tokens';
 
 export const appConfig: ApplicationConfig = {

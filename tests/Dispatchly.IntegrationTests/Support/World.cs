@@ -53,9 +53,9 @@ public sealed class World(TestApp app)
         return riders;
     }
 
-    public async Task<Customer> CustomerAsync()
+    public async Task<Customer> CustomerAsync(string phone = "+91 00000 02001")
     {
-        var customer = new Customer("Priya Nair", "+91 00000 02001", []);
+        var customer = new Customer("Priya Nair", phone, []);
         await AddAsync(customer);
         return customer;
     }

@@ -359,6 +359,7 @@
   --duration-toast-dismiss: 4000ms;
   --duration-reconnecting-after: 5000ms;
   --duration-camera-reframe-min: 5000ms;
+  --duration-tour-step: 6000ms;
   --duration-markers-dim-after: 10000ms;
   --duration-fallback-loop: 60000ms;
   --duration-ambient-drift: 60000ms;

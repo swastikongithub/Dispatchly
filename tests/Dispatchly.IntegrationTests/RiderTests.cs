@@ -18,7 +18,7 @@ public sealed class RiderTests(PostgisServer postgis)
     public async Task The_demo_rider_takes_DL_4810_from_the_cafe_to_the_door()
     {
         await using var app = await TestApp.StartAsync(postgis, Seed.DemoCity);
-        var session = await (await app.Client().PostJsonAsync("/api/v1/auth/demo", new { role = Role.Rider })).ReadAsync<DemoSession>();
+        var session = await (await app.Client().PostJsonAsync("/api/v1/auth/demo", new { role = Role.Rider })).ReadAsync<Session>();
         var rider = app.Client(session.Token);
         var dispatcher = app.Dispatcher();
 

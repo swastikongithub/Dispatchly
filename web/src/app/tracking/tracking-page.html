@@ -89,14 +89,21 @@
           <button type="button" uiButton="menu" (click)="retry()">Try again</button>
         </p>
       } @else {
-        <ui-eta uiSheetPeek variant="hero" [loading]="true" />
+        <!-- The room the order will take, hidden, with the loader over it. -->
+        <ui-loader class="ui-loading-over" label="Loading your order" />
+        <ui-eta uiSheetPeek class="ui-loading-room" variant="hero" [loading]="true" />
         <!-- No step is current until the order is in. -->
-        <ui-segmented-progress label="Order progress" [steps]="steps" [current]="-1" />
-        <p class="sentence ui-skeleton" aria-hidden="true">
+        <ui-segmented-progress
+          class="ui-loading-room"
+          label="Order progress"
+          [steps]="steps"
+          [current]="-1"
+        />
+        <p class="sentence ui-skeleton ui-loading-room" aria-hidden="true">
           Aman picked up your order and is on the way.
         </p>
-        <app-tracking-rider [rider]="null" />
-        <app-tracking-summary [order]="null" />
+        <app-tracking-rider class="ui-loading-room" [rider]="null" />
+        <app-tracking-summary class="ui-loading-room" [order]="null" />
       }
     }
 

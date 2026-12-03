@@ -16,12 +16,12 @@ import { LucideLocateFixed, LucideMapPin, LucideNavigation2, LucidePhone } from 
 import type { PaddingOptions } from 'maplibre-gl';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiClient } from '../core/api/api-client';
-import { DemoSession } from '../core/auth/demo-session';
+import { AuthSession } from '../core/auth/auth-session';
 import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { tokens } from '../tokens';
 import { callLink } from '../tracking/tracking-flow';
-import { BottomSheet, Button, Chip, IconButton, Panel, SlideToConfirm } from '../ui';
+import { BottomSheet, Button, Chip, IconButton, Loader, Panel, SlideToConfirm } from '../ui';
 import { dropLine, earnedLabel, itemsOf, navigateLink, paymentOf, readyLabel } from './rider-flow';
 import { RiderChat } from './rider-chat';
 import { RiderMap } from './rider-map';
@@ -54,6 +54,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
     Button,
     Chip,
     IconButton,
+    Loader,
     LucideLocateFixed,
     LucideMapPin,
     LucideNavigation2,
@@ -75,7 +76,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
 })
 export class RiderPage {
   protected readonly store = inject(RiderStore);
-  private readonly session = inject(DemoSession);
+  private readonly session = inject(AuthSession);
   private readonly api = inject(ApiClient);
   private readonly injector = inject(Injector);
   private readonly topBar = viewChild.required('topBar', { read: ElementRef<HTMLElement> });
@@ -208,7 +209,7 @@ export class RiderPage {
 
     // Join the rider's group and the public one (her position), then read the day.
     const hub = new LiveHub({
-      token: async () => (await this.session.signIn('Rider')).token,
+      token: () => this.session.token(),
       onConnect: async (connection) => {
         this.store.holdMessages();
         await connection.invoke('JoinRider');
@@ -225,7 +226,7 @@ export class RiderPage {
     // The public group's city numbers: not shown here, handled so SignalR doesn't warn of them.
     hub.on('stats:changed', () => {});
     hub.on('support:message', (message: SupportMessage) => this.onSupport(message));
-    void this.session.signIn('Rider').then(
+    void this.session.token().then(
       () => hub.start(),
       () => void hub.start(),
     );

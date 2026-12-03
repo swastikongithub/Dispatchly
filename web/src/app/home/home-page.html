@@ -1,0 +1,138 @@
+<app-order-map
+  class="map"
+  [step]="selected() ? 'summary' : 'restaurant'"
+  [restaurants]="restaurants()"
+  [address]="pin()"
+  [selected]="selected()"
+  [hovered]="hovered()"
+  [padding]="padding()"
+  [style.--credit-bottom.px]="creditBottom()"
+  (pick)="pick($event)"
+/>
+
+<div #topBar class="top-bar" [class.beside-panel]="panel()">
+  @if (selected()) {
+    <button type="button" uiIconButton="floating" aria-label="Back to restaurants" (click)="back()">
+      <svg lucideChevronLeft aria-hidden="true"></svg>
+    </button>
+  }
+  <!-- Kept while a menu is open, so going back doesn't ask for the orders again. -->
+  <app-order-progress [hidden]="!!selected()" [follow]="customer()" [markOnly]="markOnly()" />
+  <div class="account">
+    @if (ownPage(); as page) {
+      <a uiButton="contrast" class="tall" [routerLink]="page.link">{{ page.label }}</a>
+      <app-account-menu [floating]="true" />
+    } @else {
+      <a class="pill" routerLink="/signin">Sign in</a>
+      <a uiButton="contrast" class="tall" routerLink="/signup">Sign up</a>
+    }
+  </div>
+</div>
+
+@if (panel()) {
+  <section uiPanel class="panel" aria-label="Restaurants">
+    <ng-container *ngTemplateOutlet="content" />
+  </section>
+} @else {
+  <section
+    uiBottomSheet
+    class="sheet"
+    [style.--top-bar-bottom.px]="padding().top"
+    [(snap)]="sheetSnap"
+    aria-label="Restaurants"
+  >
+    <ng-container *ngTemplateOutlet="content" />
+  </section>
+}
+
+<ng-template #content>
+  @if (selected(); as restaurant) {
+    <header class="head" uiSheetPeek>
+      <h1 class="title">{{ restaurant.name }}</h1>
+      <p class="sub">
+        {{ restaurant.area }} · Ready in {{ restaurant.prepMinutes }} min ·
+        {{ km(restaurant.distanceMeters) }} away
+      </p>
+    </header>
+
+    <ul class="menu" aria-label="Menu">
+      @for (item of restaurant.menu; track item.id) {
+        <li class="item">
+          <span class="item-name">{{ item.name }}</span>
+          <span class="item-price">{{ rupees(item.pricePaise) }}</span>
+        </li>
+      }
+    </ul>
+
+    <div class="place">
+      @if (customer()) {
+        <a uiButton class="wide" routerLink="/order" [queryParams]="{ restaurant: restaurant.id }">
+          Order from here
+        </a>
+      } @else if (ownPage()) {
+        <!-- A dispatcher or rider orders with a customer account. -->
+        <a uiButton class="wide" routerLink="/signin" [queryParams]="{ next: orderLink() }">
+          Sign in as a customer
+        </a>
+      } @else {
+        <a uiButton class="wide" routerLink="/signin" [queryParams]="{ next: orderLink() }">
+          Sign in to order
+        </a>
+        <p class="sub centred">
+          New to Dispatchly?
+          <a routerLink="/signup" [queryParams]="{ next: orderLink() }">Sign up</a>
+        </p>
+      }
+    </div>
+  } @else {
+    <header class="head" uiSheetPeek>
+      <h1 class="title">
+        Restaurants near
+        <span [class.ui-skeleton]="!address()">{{ address()?.area ?? 'Lajpat Nagar II' }}</span>
+      </h1>
+      <p class="sub">Open one to see its menu.</p>
+    </header>
+
+    @if (loading()) {
+      <div class="ui-loading">
+        <ul class="list ui-loading-room" aria-hidden="true">
+          @for (row of skeletons; track row) {
+            <li
+              appRestaurantRow
+              name="Saffron & Smoke"
+              area="Khan Market"
+              distance="0.8 km"
+              [prepMinutes]="12"
+              [loading]="true"
+            ></li>
+          }
+        </ul>
+        <ui-loader class="ui-loading-over" label="Loading restaurants" />
+      </div>
+    } @else if (failed()) {
+      <p class="notice" role="alert">
+        Couldn’t load the restaurants.
+        <button type="button" uiButton="menu" (click)="load()">Try again</button>
+      </p>
+    } @else if (restaurants().length === 0) {
+      <p class="quiet">No restaurants deliver here yet.</p>
+    } @else {
+      <ul class="list" aria-label="Restaurants">
+        @for (restaurant of restaurants(); track restaurant.id) {
+          <li
+            appRestaurantRow
+            [name]="restaurant.name"
+            [area]="restaurant.area"
+            [distance]="km(restaurant.distanceMeters)"
+            [prepMinutes]="restaurant.prepMinutes"
+            (select)="open(restaurant)"
+            (pointerenter)="hovered.set(restaurant.id)"
+            (pointerleave)="hovered.set(null)"
+            (focusin)="hovered.set(restaurant.id)"
+            (focusout)="hovered.set(null)"
+          ></li>
+        }
+      </ul>
+    }
+  }
+</ng-template>

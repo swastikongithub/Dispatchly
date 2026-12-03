@@ -12,7 +12,7 @@ import {
 import { LucideChevronLeft, LucideX } from '@lucide/angular';
 import { chatKey, type SupportChat, type SupportMessage } from '../core/support/support-thread';
 import { firstName } from '../tracking/tracking-flow';
-import { Button, Chat, Chip, IconButton, type ChatLine } from '../ui';
+import { Button, Chat, Chip, IconButton, Loader, type ChatLine } from '../ui';
 import { DispatchStore } from './dispatch-store';
 import { clockTime } from './queue';
 import { SupportInbox } from './support-inbox';
@@ -48,7 +48,7 @@ function authorOf(message: SupportMessage, name: string): string {
  */
 @Component({
   selector: 'app-support-panel',
-  imports: [Button, Chat, Chip, IconButton, LucideChevronLeft, LucideX, NgTemplateOutlet],
+  imports: [Button, Chat, Chip, IconButton, Loader, LucideChevronLeft, LucideX, NgTemplateOutlet],
   template: `
     @if (inbox.open(); as thread) {
       <div class="head">
@@ -94,17 +94,20 @@ function authorOf(message: SupportMessage, name: string): string {
       </div>
       @switch (inbox.phase()) {
         @case ('loading') {
-          <ul class="rows" aria-hidden="true">
-            @for (row of skeletonRows; track row) {
-              <li class="row-item">
-                <span class="row">
-                  <span class="line"><span class="ui-skeleton">Customer name</span></span>
-                  <span class="ui-skeleton">#DL-0000 · Restaurant</span>
-                  <span class="ui-skeleton">The latest message</span>
-                </span>
-              </li>
-            }
-          </ul>
+          <div class="ui-loading">
+            <ul class="rows ui-loading-room" aria-hidden="true">
+              @for (row of skeletonRows; track row) {
+                <li class="row-item">
+                  <span class="row">
+                    <span class="line"><span class="ui-skeleton">Customer name</span></span>
+                    <span class="ui-skeleton">#DL-0000 · Restaurant</span>
+                    <span class="ui-skeleton">The latest message</span>
+                  </span>
+                </li>
+              }
+            </ul>
+            <ui-loader class="ui-loading-over" label="Loading the chats" />
+          </div>
         }
         @case ('failed') {
           <p class="notice" role="alert">

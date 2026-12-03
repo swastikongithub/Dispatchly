@@ -40,6 +40,9 @@ public interface IDispatchReader
     /// </summary>
     Task<string?> FurthestActiveOrderAsync(int customerId, CancellationToken ct);
 
+    /// <summary>The customer's orders still under way, with their restaurant and rider, newest first.</summary>
+    Task<IReadOnlyList<Order>> CustomerActiveOrdersAsync(int customerId, CancellationToken ct);
+
     /// <summary>The rider's active order with its restaurant and customer, if any.</summary>
     Task<Order?> RiderTaskAsync(int riderId, CancellationToken ct);
 
