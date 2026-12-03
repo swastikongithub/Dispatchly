@@ -370,12 +370,15 @@
           <ui-stat value="0" label="Riders online" [loading]="true" />
           <button type="button" uiButton="menu" (click)="roll()">Change the numbers</button>
         </div>
-        <div class="cells stats-landing">
-          <ui-stat variant="landing" [value]="stats().riders" label="Riders online" />
-          <ui-stat variant="landing" [value]="stats().orders" label="Orders on the move" />
-          <ui-stat variant="landing" [value]="stats().avg + ' min'" label="Average delivery" />
-          <ui-stat variant="landing" value="1,208" label="Delivered today" />
-        </div>
+        <!-- The landing's stats are only ever on its dark page. -->
+        @if (theme === 'dark') {
+          <div class="cells stats-landing">
+            <ui-stat variant="landing" [value]="stats().riders" label="Riders online" />
+            <ui-stat variant="landing" [value]="stats().orders" label="Orders on the move" />
+            <ui-stat variant="landing" [value]="stats().avg + ' min'" label="Average delivery" />
+            <ui-stat variant="landing" value="1,208" label="Delivered today" />
+          </div>
+        }
         <h2>Legend</h2>
         <div class="cells">
           <ui-legend [items]="legend" />
