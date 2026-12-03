@@ -235,5 +235,4 @@ button.live {
   right: 0;
   bottom: var(--spacing-72);
   z-index: 3;
-  transition: bottom var(--duration-panel) var(--ease-standard);
 }
