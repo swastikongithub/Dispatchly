@@ -65,7 +65,9 @@ export const routes: Routes = [
     title: 'Dispatchly',
     loadComponent: () => import('./landing/landing-page').then((m) => m.LandingPage),
   },
-  // An unknown address goes to the landing page rather than a blank one (signed in, its header
-  // links to the visitor's own page).
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    title: 'Page not found · Dispatchly',
+    loadComponent: () => import('./not-found/not-found-page').then((m) => m.NotFoundPage),
+  },
 ];
