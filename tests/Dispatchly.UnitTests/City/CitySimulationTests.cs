@@ -61,6 +61,30 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void A_rider_follows_their_way_to_the_restaurant_and_a_new_one_when_it_changes()
+    {
+        var cafe = KhanMarket;
+        var corner = cafe.Move(0, 800);
+        var start = corner.Move(90, 600);
+        var task = Job("DL-1", OrderStatus.Assigned, cafe, cafe.Move(180, 2_500), Lunch.AddMinutes(30)) with { PickupRoute = [start, corner, cafe] };
+        var city = new FakeCity(Simulation(), CityOf(cafe), Lunch, Rider(1, start, task));
+
+        city.RunUntil(() => city.Riders[1].Location.DistanceTo(start) > 200, TimeSpan.FromMinutes(5));
+        // Replanned from where they are: south first, then west.
+        var here = city.Riders[1].Location;
+        var turn = new GeoPoint(cafe.Lat, here.Lng);
+        GeoPoint[] replanned = [here, turn, cafe];
+        city.Riders[1] = city.Riders[1] with { Task = task with { PickupRoute = replanned } };
+        var changed = city.Now;
+        city.RunUntil(() => city.Riders[1].Location.DistanceTo(cafe) <= 1, TimeSpan.FromMinutes(10));
+
+        var moves = city.Log.Where(l => l.Action is MoveRider).ToList();
+        Assert.All(moves.Where(l => l.At <= changed), l => Assert.True(OnPath([start, corner, cafe], ((MoveRider)l.Action).To)));
+        Assert.All(moves.Where(l => l.At > changed), l => Assert.True(OnPath(replanned, ((MoveRider)l.Action).To), $"{((MoveRider)l.Action).To} is off the new way."));
+        Assert.Contains(moves, l => ((MoveRider)l.Action).To.DistanceTo(turn) < 30);
+    }
+
+    [Fact]
     public void Riders_wait_at_the_restaurant_for_the_food_and_some_kitchens_are_slow()
     {
         var cafe = KhanMarket;
@@ -236,6 +260,37 @@ public sealed partial class CitySimulationTests
         Assert.Contains(city.Log, l => l.Action is SetOnline { Online: false });
         Assert.Contains(city.Log, l => l.Action is SetOnline { Online: true });
         Assert.InRange(city.Riders.Values.Count(r => r.Status == RiderStatus.Offline), 4, 30);
+    }
+
+    [Fact]
+    public void Free_riders_drift_along_the_way_found_for_them()
+    {
+        // Roads on a grid: north or south first, then east or west.
+        static IReadOnlyList<GeoPoint> Grid(GeoPoint from, GeoPoint to) => [from, new GeoPoint(to.Lat, from.Lng), to];
+        var city = new FakeCity(Simulation(), CityOf(KhanMarket), Lunch, Rider(1, KhanMarket.Move(30, 1_500))) { Ways = Grid };
+
+        for (var i = 0; i < 400; i++)
+        {
+            city.Tick(TimeSpan.FromSeconds(10));
+        }
+
+        var asked = city.Log.Where(l => l.Action is FindWay).Select(l => (FindWay)l.Action).ToList();
+        Assert.True(asked.Count >= 2, $"{asked.Count} drifts in 400 ticks.");
+        FindWay? current = null;
+        foreach (var action in city.Log.Select(l => l.Action))
+        {
+            if (action is FindWay find)
+            {
+                // Each drift sets off from where the last one ended.
+                Assert.True(current is null || find.From.DistanceTo(current.To) < 0.01);
+                current = find;
+            }
+            else if (action is MoveRider move)
+            {
+                Assert.NotNull(current);
+                Assert.True(OnPath([.. Grid(current.From, current.To)], move.To), $"{move.To} is off the way.");
+            }
+        }
     }
 
     [Fact]
@@ -418,7 +473,7 @@ public sealed partial class CitySimulationTests
         new(id, status ?? (task is null ? RiderStatus.Available : task.Status == OrderStatus.Assigned ? RiderStatus.Assigned : RiderStatus.Delivering), at, 0, task, hasAccount);
 
     private static SimulatedTask Job(string code, OrderStatus status, GeoPoint restaurant, GeoPoint drop, DateTimeOffset readyAt, params GeoPoint[] route) =>
-        new(code, status, restaurant, drop, route, readyAt, Code);
+        new(code, status, restaurant, drop, route, [], readyAt, Code);
 
     private static int? RiderOf(SimAction action) => action switch
     {
@@ -426,6 +481,7 @@ public sealed partial class CitySimulationTests
         SetOnline a => a.RiderId,
         ConfirmPickup a => a.RiderId,
         Deliver a => a.RiderId,
+        FindWay a => a.RiderId,
         _ => null,
     };
 
@@ -451,6 +507,9 @@ public sealed partial class CitySimulationTests
         public List<Logged> Log { get; } = [];
 
         public DateTimeOffset Now { get; private set; } = start;
+
+        /// <summary>The route planner: straight lines unless a test lays roads.</summary>
+        public Func<GeoPoint, GeoPoint, IReadOnlyList<GeoPoint>> Ways { get; init; } = (from, to) => [from, to];
 
         public IReadOnlyList<SimAction> Tick(TimeSpan? elapsed = null)
         {
@@ -513,6 +572,9 @@ public sealed partial class CitySimulationTests
                         Riders[deliver.RiderId] = rider with { Status = RiderStatus.Available, Task = null };
                         break;
                     }
+                case FindWay find:
+                    simulation.WayFound(find, Ways(find.From, find.To));
+                    break;
             }
         }
     }

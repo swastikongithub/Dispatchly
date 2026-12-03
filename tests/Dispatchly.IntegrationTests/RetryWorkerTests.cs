@@ -34,7 +34,7 @@ public sealed class RetryWorkerTests(PostgisServer postgis)
         Assert.Equal(OrderStatus.Searching, placed.Status);
         Assert.Equal(1_500, placed.SearchRadiusMeters);
 
-        await using var worker = TestApp.Start(app.ConnectionString, Retry);
+        await using var worker = app.Another(Retry);
         var order = await WaitForAsync(app, placed.Code, o => o.Status == OrderStatus.Assigned);
 
         Assert.Equal(rider.Id, order.Rider?.Id);
@@ -54,7 +54,7 @@ public sealed class RetryWorkerTests(PostgisServer postgis)
         var rider = await world.RiderAsync(restaurant.Location, 5_300);
         var placed = await PlaceAsync(app, restaurant, customer.Id);
 
-        await using var worker = TestApp.Start(app.ConnectionString, Retry);
+        await using var worker = app.Another(Retry);
         await WaitForAsync(app, placed.Code, o => o.SearchRadiusMeters == 5_000);
         // A few more passes at the widest radius.
         await Task.Delay(1_000, Ct);
@@ -82,7 +82,7 @@ public sealed class RetryWorkerTests(PostgisServer postgis)
         var online = await (await app.Rider(rider.Id).PutJsonAsync("/api/v1/rider/status", new { online = true })).ReadAsync<RiderTaskView>();
         Assert.Equal(RiderStatus.Available, online.Rider.Status);
 
-        await using var worker = TestApp.Start(app.ConnectionString, Retry);
+        await using var worker = app.Another(Retry);
         var order = await WaitForAsync(app, older.Code, o => o.Status == OrderStatus.Assigned);
 
         Assert.Equal(rider.Id, order.Rider?.Id);

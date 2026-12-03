@@ -1728,6 +1728,7 @@ export interface components {
             payment: components["schemas"]["PaymentMethod"];
             deliveryCode: null | string;
             route: components["schemas"]["Position"][];
+            pickupRoute: null | components["schemas"]["Position"][];
             /** Format: double */
             distanceMeters: number;
             /** Format: double */
@@ -1789,6 +1790,7 @@ export interface components {
             restaurantLocation: components["schemas"]["Position"];
             dropLocation: components["schemas"]["Position"];
             route: components["schemas"]["Position"][];
+            pickupRoute: null | components["schemas"]["Position"][];
         };
         /** @enum {unknown} */
         PaymentMethod: "Online" | "Cash";
@@ -1952,6 +1954,7 @@ export interface components {
             /** Format: int32 */
             riderPayPaise: number;
             route: components["schemas"]["Position"][];
+            pickupRoute: null | components["schemas"]["Position"][];
         };
         RiderTaskView: {
             rider: components["schemas"]["RiderSelf"];

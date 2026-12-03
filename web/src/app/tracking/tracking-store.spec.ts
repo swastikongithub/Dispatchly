@@ -56,6 +56,7 @@ function order(overrides: Partial<OrderDetails> = {}): OrderDetails {
     payment: 'Online',
     deliveryCode: '4821',
     route: [],
+    pickupRoute: null,
     distanceMeters: 6900,
     remainingMeters: 7500,
     searchRadiusMeters: 1500,

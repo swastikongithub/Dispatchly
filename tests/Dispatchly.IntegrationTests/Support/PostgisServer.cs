@@ -3,6 +3,7 @@ using Dispatchly.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Testcontainers.Redis;
 
 [assembly: AssemblyFixture(typeof(Dispatchly.IntegrationTests.Support.PostgisServer))]
 
@@ -20,7 +21,8 @@ public enum Seed
 /// <summary>
 /// One PostGIS container for the whole run. Every test gets a database of its own, copied from a
 /// template that is migrated (and seeded, for <see cref="Seed.DemoCity"/>) once, so tests can't
-/// see each other's changes and can run in parallel.
+/// see each other's changes and can run in parallel. And one Redis, which each test's apps share
+/// under a prefix of their own (<see cref="TestApp"/>).
 /// </summary>
 public sealed class PostgisServer : IAsyncLifetime
 {
@@ -33,13 +35,22 @@ public sealed class PostgisServer : IAsyncLifetime
         .WithCommand("-c", "max_connections=400", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
         .Build();
 
+    // The same image as docker-compose.yml.
+    private readonly RedisContainer _redis = new RedisBuilder("redis:8.12-alpine").Build();
+
     private readonly SemaphoreSlim _create = new(1, 1);
     private readonly HashSet<Seed> _templates = [];
     private int _databases;
 
-    public async ValueTask InitializeAsync() => await _container.StartAsync();
+    public string RedisConnectionString => _redis.GetConnectionString();
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public async ValueTask InitializeAsync() => await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
+
+    public async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+        await _redis.DisposeAsync();
+    }
 
     /// <summary>Creates a fresh database for one test and returns its connection string.</summary>
     public async Task<string> CreateDatabaseAsync(Seed seed, CancellationToken ct)
@@ -73,7 +84,7 @@ public sealed class PostgisServer : IAsyncLifetime
             .AddLogging()
             .AddSingleton(new DispatchPolicy())
             .AddSingleton(TimeProvider.System)
-            .AddInfrastructure(ConnectionString(name, pooling: false))
+            .AddInfrastructure(ConnectionString(name, pooling: false), osrm: null)
             .BuildServiceProvider();
         await using (services)
         {

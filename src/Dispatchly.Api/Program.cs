@@ -27,12 +27,28 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "Set ConnectionStrings:Dispatchly (user-secrets or the ConnectionStrings__Dispatchly environment variable). See README.");
 }
-builder.Services.AddInfrastructure(connectionString);
+// Road routes (PLAN.md §3.8): OSRM from docker compose. Unset, ways are straight lines.
+var osrm = configuration["Routing:OsrmUrl"];
+builder.Services.AddInfrastructure(connectionString, string.IsNullOrWhiteSpace(osrm) ? null : new Uri(osrm));
+// Live positions and the SignalR backplane (PLAN.md §3.1): Redis from docker compose.
+var redis = configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redis))
+{
+    throw new InvalidOperationException("Set ConnectionStrings:Redis (the ConnectionStrings__Redis environment variable). See README.");
+}
+// Everything this deployment keeps in Redis starts with it, so others can share the server.
+var redisPrefix = configuration["Redis:Prefix"] is { Length: > 0 } prefix ? prefix : "dispatchly";
+// One connection for both, made before the app starts, so the first live message doesn't wait for it.
+var redisConnection = await InfrastructureServices.ConnectRedisAsync(redis, redisPrefix);
+builder.Services.AddLivePositions(redisConnection, redisPrefix);
 
 builder.Services.AddSingleton(configuration.GetSection("Dispatch").Get<DispatchPolicy>() ?? new DispatchPolicy());
 builder.Services.AddSingleton(TimeProvider.System);
-// Live (PLAN.md §3.6): use cases publish through ILiveEvents after they commit.
-builder.Services.AddSignalR().AddJsonProtocol(o => Json(o.PayloadSerializerOptions));
+// Live (PLAN.md §3.6): use cases publish through ILiveEvents after they commit. Through Redis, a
+// message reaches clients on every API instance.
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => Json(o.PayloadSerializerOptions))
+    .AddStackExchangeRedis(o => o.ConnectionFactory = _ => Task.FromResult(redisConnection));
 builder.Services.AddSingleton<ILiveHub, SignalRLiveHub>();
 builder.Services.AddScoped<LivePublisher>();
 builder.Services.AddScoped<ILiveEvents, SafeLiveEvents>();
@@ -52,6 +68,7 @@ if (configuration.GetValue("Workers:AssignmentRetry", defaultValue: true))
 {
     builder.Services.AddHostedService<AssignmentRetryWorker>();
 }
+// The 2 s live tick. Run it on one instance only: through Redis, each one's tick reaches every client.
 if (configuration.GetValue("Workers:LiveBroadcast", defaultValue: true))
 {
     builder.Services.AddHostedService<LiveBroadcastWorker>();
@@ -70,7 +87,7 @@ builder.Services.ConfigureHttpJsonOptions(o => Json(o.SerializerOptions));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 builder.Services.AddDispatchlyOpenApi();
-builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database").AddCheck<RedisHealthCheck>("redis");
 
 var app = builder.Build();
 

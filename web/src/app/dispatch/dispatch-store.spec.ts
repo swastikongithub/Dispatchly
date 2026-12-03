@@ -26,6 +26,7 @@ function order(code: string, overrides: Partial<OrderSummary> = {}): OrderSummar
     restaurantLocation: { lat: 28.6, lng: 77.227 },
     dropLocation: { lat: 28.57, lng: 77.24 },
     route: [],
+    pickupRoute: null,
     ...overrides,
   };
 }

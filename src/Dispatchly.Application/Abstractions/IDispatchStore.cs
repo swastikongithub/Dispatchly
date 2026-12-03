@@ -40,12 +40,14 @@ public interface IDispatchStore
     Task<(Rider Rider, Order? Task)?> LockRiderWithTaskAsync(int riderId, CancellationToken ct);
 
     /// <summary>
-    /// The assignment query (PLAN.md §3.5): the nearest Available rider within the radius by PostGIS
-    /// KNN, locked with FOR UPDATE SKIP LOCKED so concurrent assignments each get a different rider.
+    /// The assignment query (PLAN.md §3.5): the nearest Available rider within the radius and in the
+    /// zone of <paramref name="near"/> by PostGIS KNN, locked with FOR UPDATE SKIP LOCKED so
+    /// concurrent assignments each get a different rider.
     /// </summary>
     Task<RiderCandidate?> LockNearestAvailableRiderAsync(
         GeoPoint near, int radiusMeters, int? excludingRiderId, CancellationToken ct);
 
+    /// <summary>Available riders within the radius and in the zone of <paramref name="near"/>.</summary>
     Task<int> CountAvailableRidersAsync(GeoPoint near, int radiusMeters, int? excludingRiderId, CancellationToken ct);
 
     /// <summary>Orders still searching for a rider, oldest first.</summary>

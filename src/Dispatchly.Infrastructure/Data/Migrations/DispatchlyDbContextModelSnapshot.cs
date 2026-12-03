@@ -132,6 +132,15 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("picked_up_at");
 
+                    b.Property<TimeSpan>("PickupDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("pickup_duration");
+
+                    b.Property<LineString>("PickupRoute")
+                        .IsRequired()
+                        .HasColumnType("geography (linestring, 4326)")
+                        .HasColumnName("pickup_route");
+
                     b.Property<DateTimeOffset>("PromisedBy")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("promised_by");
@@ -160,6 +169,10 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("geography (linestring, 4326)")
                         .HasColumnName("route");
+
+                    b.Property<TimeSpan>("RouteDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("route_duration");
 
                     b.Property<int>("SearchRadiusMeters")
                         .HasColumnType("integer")
@@ -414,6 +427,41 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_support_messages_order_id_party");
 
                     b.ToTable("support_messages");
+                });
+
+            modelBuilder.Entity("Dispatchly.Domain.Zones.Zone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Polygon>("Boundary")
+                        .IsRequired()
+                        .HasColumnType("geography (polygon, 4326)")
+                        .HasColumnName("boundary");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_zones");
+
+                    b.HasIndex("Boundary")
+                        .HasDatabaseName("ix_zones_boundary");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Boundary"), "gist");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_zones_name");
+
+                    b.ToTable("zones");
                 });
 
             modelBuilder.Entity("Dispatchly.Infrastructure.Identity.AppUser", b =>

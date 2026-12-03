@@ -1878,6 +1878,7 @@
           "payment",
           "deliveryCode",
           "route",
+          "pickupRoute",
           "distanceMeters",
           "remainingMeters",
           "searchRadiusMeters",
@@ -1943,6 +1944,15 @@
           },
           "route": {
             "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          },
+          "pickupRoute": {
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "$ref": "#/components/schemas/Position"
             }
@@ -2079,7 +2089,8 @@
           "restaurantId",
           "restaurantLocation",
           "dropLocation",
-          "route"
+          "route",
+          "pickupRoute"
         ],
         "type": "object",
         "properties": {
@@ -2146,6 +2157,15 @@
           },
           "route": {
             "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          },
+          "pickupRoute": {
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "$ref": "#/components/schemas/Position"
             }
@@ -2708,7 +2728,8 @@
           "distanceMeters",
           "dropRideMinutes",
           "riderPayPaise",
-          "route"
+          "route",
+          "pickupRoute"
         ],
         "type": "object",
         "properties": {
@@ -2755,6 +2776,15 @@
           },
           "route": {
             "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          },
+          "pickupRoute": {
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "$ref": "#/components/schemas/Position"
             }

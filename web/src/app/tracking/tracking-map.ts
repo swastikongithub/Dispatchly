@@ -15,7 +15,7 @@ import type {
   MapLibreEvent,
   PaddingOptions,
 } from 'maplibre-gl';
-import { lngLat, splitRoute, type LngLat } from '../dispatch/route-geometry';
+import { lngLat, splitRoute, viaRestaurant, type LngLat } from '../dispatch/route-geometry';
 import { MapView, centralDelhi } from '../map/map-view';
 import { addMarkers, searchPulse, setMarkerData, viewScale } from '../map/markers';
 import { tokens } from '../tokens';
@@ -253,7 +253,7 @@ export class TrackingMap {
       lines.push(line('travelled', route));
     } else if (rider && order.status === 'Assigned') {
       // On the way to the restaurant, then the ride to the door.
-      lines.push(line('active', [rider, lngLat(order.restaurant.location), ...route.slice(1)]));
+      lines.push(line('active', viaRestaurant(route, order.pickupRoute?.map(lngLat), rider)));
     } else if (rider) {
       const [travelled, remaining] = splitRoute(route, rider);
       lines.push(line('travelled', travelled), line('active', remaining));

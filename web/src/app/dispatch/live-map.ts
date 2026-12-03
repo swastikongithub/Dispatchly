@@ -23,7 +23,7 @@ import { tokens } from '../tokens';
 import { prefersReducedMotion } from '../ui/motion';
 import { DispatchStore } from './dispatch-store';
 import { etaMinutes, type OrderSummary } from './queue';
-import { lngLat, splitRoute, type LngLat } from './route-geometry';
+import { lngLat, splitRoute, viaRestaurant, type LngLat } from './route-geometry';
 
 const ms = (duration: string) => parseFloat(duration);
 const CROSSFADE = ms(tokens.motion.duration.base);
@@ -473,7 +473,7 @@ export class LiveMap {
     const route = order.route.map(lngLat);
     if (order.status === 'Assigned') {
       // On the way to the restaurant, then the ride to the drop.
-      return [line('active', [rider, lngLat(order.restaurantLocation), ...route.slice(1)])];
+      return [line('active', viaRestaurant(route, order.pickupRoute?.map(lngLat), rider))];
     }
     const [travelled, remaining] = splitRoute(route, rider);
     return [line('travelled', travelled), line('active', remaining)];

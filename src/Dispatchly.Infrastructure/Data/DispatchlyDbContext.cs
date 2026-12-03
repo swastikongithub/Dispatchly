@@ -6,6 +6,7 @@ using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Domain.Support;
+using Dispatchly.Domain.Zones;
 using Dispatchly.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -26,6 +27,7 @@ public sealed class DispatchlyDbContext(DbContextOptions<DispatchlyDbContext> op
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderEvent> OrderEvents => Set<OrderEvent>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<Zone> Zones => Set<Zone>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -119,4 +121,5 @@ internal static class Geography
 {
     public const string Point = "geography (point, 4326)";
     public const string LineString = "geography (linestring, 4326)";
+    public const string Polygon = "geography (polygon, 4326)";
 }

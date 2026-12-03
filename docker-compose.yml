@@ -1,4 +1,4 @@
-# Local development services: PostgreSQL + PostGIS and Redis.
+# Local development services: PostgreSQL + PostGIS, Redis and OSRM.
 # Settings come from .env (git-ignored). Start with: cp .env.example .env
 name: dispatchly
 
@@ -29,6 +29,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+  # Road routes and ride times (PLAN.md §3.8). Build its data first: node tools/prepare-osrm.mjs
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    command:
+      - sh
+      - -c
+      - >-
+        test -f /data/delhi.osrm.mldgr
+        || { echo 'No road data: run node tools/prepare-osrm.mjs first.'; exit 1; };
+        exec osrm-routed --algorithm mld /data/delhi.osrm
+    volumes:
+      - ./data/osrm:/data:ro
+    ports:
+      - "127.0.0.1:${OSRM_HOST_PORT:-5000}:5000"
 
 volumes:
   db-data:

@@ -26,6 +26,17 @@ internal sealed class EfDispatchStore(DispatchlyDbContext db) : IDispatchStore
     /// <summary>Identity ids start at 1, so "exclude rider 0" excludes nobody.</summary>
     private const int NoRider = 0;
 
+    /// <summary>
+    /// Riders in the zone of the point searched from ({0}, {1}), so nobody is sent across the Yamuna
+    /// (PLAN.md §3.3); anyone, from a point in no zone. location is the rider's.
+    /// </summary>
+    private const string InTheSameZone = """
+        NOT EXISTS (
+            SELECT 1 FROM zones z
+            WHERE ST_Covers(z.boundary, ST_SetSRID(ST_MakePoint({0}, {1}), 4326)::geography)
+              AND NOT ST_Covers(z.boundary, location))
+        """;
+
     public async Task<IStoreTransaction> BeginTransactionAsync(CancellationToken ct) =>
         new EfTransaction(await db.Database.BeginTransactionAsync(ct));
 
@@ -96,6 +107,7 @@ internal sealed class EfDispatchStore(DispatchlyDbContext db) : IDispatchStore
                     WHERE status = 'Available'
                       AND ST_DWithin(location, ST_SetSRID(ST_MakePoint({0}, {1}), 4326)::geography, {2})
                       AND id <> {3}
+                      AND {{InTheSameZone}}
                     ORDER BY distance
                     LIMIT {{CandidateLimit}}
                 )
@@ -116,12 +128,13 @@ internal sealed class EfDispatchStore(DispatchlyDbContext db) : IDispatchStore
     public Task<int> CountAvailableRidersAsync(GeoPoint near, int radiusMeters, int? excludingRiderId, CancellationToken ct) =>
         db.Database
             .SqlQueryRaw<int>(
-                """
+                $$"""
                 SELECT count(*)::int AS "Value"
                 FROM riders r
                 WHERE r.status = 'Available'
                   AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint({0}, {1}), 4326)::geography, {2})
                   AND r.id <> {3}
+                  AND {{InTheSameZone}}
                 """,
                 near.Lng, near.Lat, (double)radiusMeters, excludingRiderId ?? NoRider)
             .SingleAsync(ct);

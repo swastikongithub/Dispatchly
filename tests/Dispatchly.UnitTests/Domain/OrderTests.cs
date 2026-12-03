@@ -1,4 +1,5 @@
 using Dispatchly.Domain;
+using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Riders;
 
@@ -266,6 +267,96 @@ public sealed class OrderTests
 
         Assert.True(order.IsLate);
         Assert.Equal((int)Math.Ceiling((order.EstimatedDeliveryAt - order.PromisedBy).TotalMinutes), order.MinutesLate);
+    }
+
+    [Fact]
+    public void A_road_route_sets_the_distance_the_pay_and_the_promise()
+    {
+        var restaurant = Build.Restaurant();
+        var bend = Build.KhanMarket.Move(180, 2_000);
+        var road = new RoutePlan([Build.KhanMarket, bend, Build.LajpatNagar], 5_600, TimeSpan.FromMinutes(15));
+
+        var order = Order.Place(
+            1, restaurant, Build.Customer(), [OrderItem.From(restaurant.Menu[0], 1)],
+            new OrderDrop(Build.LajpatNagar, "B-14", "Lajpat Nagar II", null), PaymentMethod.Cash, "1234", Build.Policy, Now, road);
+
+        Assert.Equal(road.Points, order.Route);
+        Assert.Equal(5_600, order.DistanceMeters);
+        Assert.Equal(Build.Policy.RiderPayPaise(5_600), order.RiderPayPaise);
+        Assert.Equal(order.ReadyAt.AddMinutes(15), order.EstimatedDeliveryAt);
+        Assert.Equal(order.ReadyAt.AddMinutes(15) + Build.Policy.PromiseBuffer, order.PromisedBy);
+    }
+
+    [Fact]
+    public void The_riders_way_to_the_restaurant_counts_until_pickup()
+    {
+        var order = Build.Order(Build.Restaurant(prepMinutes: 5));
+        var rider = Build.Rider(at: Build.KhanMarket.Move(0, 1_000));
+        var pickup = new RoutePlan([rider.Location, Build.KhanMarket], 1_000, TimeSpan.FromMinutes(9));
+
+        order.Assign(rider, 1, 1_000, Build.Policy, Now, pickup);
+
+        Assert.Equal(pickup.Points, order.PickupRoute);
+        // Nine minutes to the restaurant, after the food is ready at five, then the ride.
+        Assert.Equal(Now.AddMinutes(9) + order.RouteDuration, order.EstimatedDeliveryAt);
+        Assert.Equal(1_000 + order.DistanceMeters, order.MetersToGo()!.Value, 0.5);
+
+        order.ConfirmPickup(Build.Policy, Now.AddMinutes(9));
+        Assert.Empty(order.PickupRoute);
+    }
+
+    [Fact]
+    public void A_rider_on_their_way_wants_no_new_one_and_off_it_by_150_m_does()
+    {
+        var order = Build.Order();
+        var rider = Build.Rider(at: Build.KhanMarket.Move(0, 1_000));
+        order.Assign(rider, 1, 1_000, Build.Policy, Now);
+
+        rider.MoveTo(Build.KhanMarket.Move(0, 500).Move(90, 100), null, Now.AddMinutes(2));
+        Assert.Null(order.WayWanted(Build.Policy));
+
+        rider.MoveTo(Build.KhanMarket.Move(0, 500).Move(90, 200), null, Now.AddMinutes(3));
+        Assert.Equal((rider.Location, Build.KhanMarket), order.WayWanted(Build.Policy));
+
+        order.ConfirmPickup(Build.Policy, Now.AddMinutes(12));
+        rider.MoveTo(Build.KhanMarket.Move(270, 400), null, Now.AddMinutes(13));
+        Assert.Equal((rider.Location, Build.LajpatNagar), order.WayWanted(Build.Policy));
+    }
+
+    [Fact]
+    public void A_new_way_to_the_door_keeps_the_way_come_and_its_time()
+    {
+        var order = Build.Order();
+        var rider = Build.Rider();
+        order.Assign(rider, 1, 600, Build.Policy, Now);
+        order.ConfirmPickup(Build.Policy, Now.AddMinutes(12));
+        var length = Polyline.Length(order.Route);
+        var left = Polyline.PointAlong(order.Route, length / 4);
+        // Off to the side, square to the way it was going.
+        var detour = left.Move(Build.KhanMarket.BearingTo(Build.LajpatNagar) + 90, 300);
+        rider.MoveTo(detour, null, Now.AddMinutes(15));
+        var way = new RoutePlan([detour, Build.LajpatNagar], detour.DistanceTo(Build.LajpatNagar), TimeSpan.FromMinutes(11));
+        var whole = order.RouteDuration;
+
+        order.Replan(way, Build.Policy, Now.AddMinutes(15));
+
+        Assert.Equal(Build.KhanMarket, order.Route[0]);
+        Assert.Equal(0, order.Route[1].DistanceTo(left), 1.0);
+        Assert.Equal(way.Points, order.Route.Skip(2));
+        Assert.Equal((whole / 4 + way.Duration).TotalSeconds, order.RouteDuration.TotalSeconds, 1.0);
+        Assert.Equal(way.Meters, order.MetersToGo()!.Value, 1.0);
+        Assert.Null(order.WayWanted(Build.Policy));
+    }
+
+    [Fact]
+    public void Only_a_rider_on_the_way_gets_a_new_route()
+    {
+        var order = Build.Order();
+
+        var error = Assert.Throws<DomainException>(() => order.Replan(
+            Build.Policy.StraightRoute(Build.KhanMarket, Build.LajpatNagar), Build.Policy, Now));
+
+        Assert.Equal("order_wrong_status", error.Code);
     }
 
     [Theory]

@@ -9,26 +9,32 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Dispatchly.IntegrationTests.Support;
 
 /// <summary>
-/// The real API in memory, on a database of its own. The retry worker, the live tick and the
-/// simulator are off unless a test turns them on, so what a test sees is what its own requests did.
+/// The real API in memory, on a database of its own and on Redis under a prefix of its own. The
+/// retry worker, the live tick and the simulator are off unless a test turns them on, so what a
+/// test sees is what its own requests did.
 /// </summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
     private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly Action<IServiceCollection>? _services;
 
-    private TestApp(string connectionString, IReadOnlyDictionary<string, string?> settings, Action<IServiceCollection>? services)
+    private TestApp(
+        string connectionString, string redis, IReadOnlyDictionary<string, string?> settings, Action<IServiceCollection>? services)
     {
         ConnectionString = connectionString;
+        Redis = redis;
         _settings = settings;
         _services = services;
     }
 
     public string ConnectionString { get; }
+
+    public string Redis { get; }
 
     public static async Task<TestApp> StartAsync(
         PostgisServer postgis,
@@ -37,16 +43,17 @@ public sealed class TestApp : WebApplicationFactory<Program>
         Action<IServiceCollection>? services = null)
     {
         var connectionString = await postgis.CreateDatabaseAsync(seed, TestContext.Current.CancellationToken);
-        return Start(connectionString, settings, services);
+        return Start(connectionString, postgis.RedisConnectionString, settings, services);
     }
 
-    /// <summary>Another API instance on the same database, as when the API is scaled out.</summary>
-    public static TestApp Start(
-        string connectionString,
-        IReadOnlyDictionary<string, string?>? settings = null,
-        Action<IServiceCollection>? services = null)
+    /// <summary>Another API instance on the same database and Redis, as when the API is scaled out.</summary>
+    public TestApp Another(IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null) =>
+        Start(ConnectionString, Redis, settings, services);
+
+    private static TestApp Start(
+        string connectionString, string redis, IReadOnlyDictionary<string, string?>? settings, Action<IServiceCollection>? services)
     {
-        var app = new TestApp(connectionString, settings ?? new Dictionary<string, string?>(), services);
+        var app = new TestApp(connectionString, redis, settings ?? new Dictionary<string, string?>(), services);
         _ = app.Server;
         return app;
     }
@@ -56,6 +63,9 @@ public sealed class TestApp : WebApplicationFactory<Program>
         // Not Development: no user-secrets, no migrate-and-seed on start.
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Dispatchly", ConnectionString);
+        builder.UseSetting("ConnectionStrings:Redis", Redis);
+        // The database's name: its apps share their riders' positions and live messages, and nobody else's.
+        builder.UseSetting("Redis:Prefix", new NpgsqlConnectionStringBuilder(ConnectionString).Database);
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("Workers:AssignmentRetry", "false");
         builder.UseSetting("Workers:LiveBroadcast", "false");

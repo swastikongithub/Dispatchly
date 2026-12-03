@@ -79,8 +79,8 @@ public sealed class ConcurrencyTests(PostgisServer postgis)
         var riders = await world.RidersAsync(10, i => restaurant.Location.Move(i * 36, 200 + i * 100), online: false);
 
         // Two instances retry every 200 ms while all ten riders come online at once.
-        await using var a = TestApp.Start(first.ConnectionString, retry);
-        await using var b = TestApp.Start(first.ConnectionString, retry);
+        await using var a = first.Another(retry);
+        await using var b = first.Another(retry);
         await Task.WhenAll(riders.Select((r, i) => (i % 2 == 0 ? a : b).Rider(r.Id).PutJsonAsync("/api/v1/rider/status", new { online = true })));
 
         var deadline = DateTime.UtcNow.AddSeconds(20);

@@ -41,6 +41,7 @@ public sealed class Order
     private readonly List<OrderItem> _items = [];
     private readonly List<OrderEvent> _events = [];
     private IReadOnlyList<GeoPoint> _route = [];
+    private IReadOnlyList<GeoPoint> _pickupRoute = [];
 
     private Order()
     {
@@ -74,9 +75,22 @@ public sealed class Order
     /// <summary>What the rider earns for this delivery.</summary>
     public int RiderPayPaise { get; private set; }
 
-    /// <summary>Restaurant → drop. A straight line until routes come from OSRM (W9).</summary>
+    /// <summary>
+    /// Restaurant → drop along the roads (PLAN.md §3.8). Once the rider has left it, the way they
+    /// came along it and then their new way on.
+    /// </summary>
     public IReadOnlyList<GeoPoint> Route => _route;
 
+    /// <summary>How long riding the whole <see cref="Route"/> takes.</summary>
+    public TimeSpan RouteDuration { get; private set; }
+
+    /// <summary>Rider → restaurant along the roads, from assignment until pickup; empty otherwise.</summary>
+    public IReadOnlyList<GeoPoint> PickupRoute => _pickupRoute;
+
+    /// <summary>How long riding the whole <see cref="PickupRoute"/> takes.</summary>
+    public TimeSpan PickupDuration { get; private set; }
+
+    /// <summary>The ride from the restaurant to the drop as planned when the order was placed, in metres along the roads.</summary>
     public double DistanceMeters { get; private set; }
 
     /// <summary>The radius the assignment search is currently using (§3.5).</summary>
@@ -117,7 +131,8 @@ public sealed class Order
         PaymentMethod payment,
         string deliveryCode,
         DispatchPolicy policy,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        RoutePlan? route = null)
     {
         if (!customer.HasPhone)
         {
@@ -141,6 +156,12 @@ public sealed class Order
         {
             throw new DomainException("drop_too_far", $"The drop is {distance / 1_000:F1} km from the restaurant; the limit is {policy.MaxDeliveryMeters / 1_000:F1} km.");
         }
+        // Without a planned route, a straight line.
+        route ??= policy.StraightRoute(restaurant.Location, drop.Location);
+        if (route.Points.Count < 2)
+        {
+            throw new ArgumentException("A route has at least two points.", nameof(route));
+        }
         var order = new Order
         {
             Code = OrderCode.Format(number),
@@ -156,16 +177,17 @@ public sealed class Order
             TotalPaise = items.Sum(i => i.LinePaise),
             Payment = payment,
             DeliveryCode = deliveryCode,
-            RiderPayPaise = policy.RiderPayPaise(distance),
-            _route = [restaurant.Location, drop.Location],
-            DistanceMeters = distance,
+            RiderPayPaise = policy.RiderPayPaise(route.Meters),
+            _route = route.Points,
+            RouteDuration = route.Duration,
+            DistanceMeters = route.Meters,
             SearchRadiusMeters = policy.FirstRadius,
             CreatedAt = now,
             ReadyAt = now.AddMinutes(restaurant.PrepMinutes),
         };
         order._items.AddRange(items);
-        order.PromisedBy = order.ReadyAt + policy.Travel(distance) + policy.PromiseBuffer;
-        order.EstimatedDeliveryAt = order.ReadyAt + policy.Travel(distance);
+        order.PromisedBy = order.ReadyAt + route.Duration + policy.PromiseBuffer;
+        order.EstimatedDeliveryAt = order.ReadyAt + route.Duration;
         order.Record(OrderEventType.Placed, now, new OrderEventData());
         return order;
     }
@@ -177,7 +199,8 @@ public sealed class Order
         SearchRadiusMeters = Math.Max(SearchRadiusMeters, policy.RadiusForAge(now - CreatedAt));
     }
 
-    public void Assign(Rider rider, int freeRiders, double distanceMeters, DispatchPolicy policy, DateTimeOffset now)
+    /// <summary>The rider takes the order; <paramref name="pickup"/> is their way to the restaurant, straight when null.</summary>
+    public void Assign(Rider rider, int freeRiders, double distanceMeters, DispatchPolicy policy, DateTimeOffset now, RoutePlan? pickup = null)
     {
         Require(OrderStatus.Searching);
         rider.Assign();
@@ -185,6 +208,7 @@ public sealed class Order
         RiderId = rider.Id;
         AssignedAt = now;
         Status = OrderStatus.Assigned;
+        SetPickup(pickup ?? policy.StraightRoute(rider.Location, Restaurant.Location));
         Record(OrderEventType.Assigned, now, new OrderEventData
         {
             RiderId = rider.Id,
@@ -196,7 +220,7 @@ public sealed class Order
     }
 
     /// <summary>Hands the order to <paramref name="next"/> before pickup; the current rider is free again.</summary>
-    public void Reassign(Rider next, int freeRiders, double distanceMeters, DispatchPolicy policy, DateTimeOffset now)
+    public void Reassign(Rider next, int freeRiders, double distanceMeters, DispatchPolicy policy, DateTimeOffset now, RoutePlan? pickup = null)
     {
         Require(OrderStatus.Assigned);
         var previous = Rider ?? throw new InvalidOperationException($"Order {Code} is Assigned without its rider loaded.");
@@ -209,6 +233,7 @@ public sealed class Order
         Rider = next;
         RiderId = next.Id;
         AssignedAt = now;
+        SetPickup(pickup ?? policy.StraightRoute(next.Location, Restaurant.Location));
         Record(OrderEventType.Reassigned, now, new OrderEventData
         {
             RiderId = next.Id,
@@ -249,6 +274,7 @@ public sealed class Order
         rider.PickUp();
         Status = OrderStatus.PickedUp;
         PickedUpAt = now;
+        SetPickup(null);
         Record(OrderEventType.PickedUp, now, RiderData(rider));
         RefreshEta(policy, now);
     }
@@ -285,6 +311,7 @@ public sealed class Order
         Rider = null;
         RiderId = null;
         Status = OrderStatus.Cancelled;
+        SetPickup(null);
         Record(OrderEventType.Cancelled, now, rider is null ? new OrderEventData() : RiderData(rider));
     }
 
@@ -304,8 +331,71 @@ public sealed class Order
     }
 
     /// <summary>
-    /// Re-estimates the delivery time from where things are now (§3.8) and moves the shown ETA
-    /// towards it, smoothed. Straight-line distances until OSRM (W9).
+    /// Where the rider needs a new way to (§3.8): from where they are to the restaurant before
+    /// pickup, or to the drop after, when they have none for this leg or are more than
+    /// <see cref="DispatchPolicy.OffRouteMeters"/> off it. Null while they're on their way.
+    /// </summary>
+    public (GeoPoint From, GeoPoint To)? WayWanted(DispatchPolicy policy)
+    {
+        if (Rider is not { } rider)
+        {
+            return null;
+        }
+        return Status switch
+        {
+            OrderStatus.Assigned when _pickupRoute.Count < 2 || Polyline.Locate(_pickupRoute, rider.Location).Off > policy.OffRouteMeters
+                => (rider.Location, Restaurant.Location),
+            OrderStatus.PickedUp or OrderStatus.InTransit when Polyline.Locate(_route, rider.Location).Off > policy.OffRouteMeters
+                => (rider.Location, DropLocation),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The rider's new way from where they are (<see cref="WayWanted"/>): to the restaurant, or to
+    /// the drop after the part of the route they had come.
+    /// </summary>
+    public void Replan(RoutePlan way, DispatchPolicy policy, DateTimeOffset now)
+    {
+        if (Status == OrderStatus.Assigned)
+        {
+            SetPickup(way);
+        }
+        else if (Status is OrderStatus.PickedUp or OrderStatus.InTransit)
+        {
+            var left = Polyline.Locate(_route, way.Points[0]);
+            var length = Polyline.Length(_route);
+            var come = length > 0 ? RouteDuration * (left.Along / length) : TimeSpan.Zero;
+            _route = [.. _route.Take(left.Segment + 1), left.Point, .. way.Points];
+            RouteDuration = come + way.Duration;
+        }
+        else
+        {
+            throw new DomainException("order_wrong_status", $"Order {Code} is {Status}; only a rider on the way gets a new route.");
+        }
+        RefreshEta(policy, now);
+    }
+
+    /// <summary>How far the rider still has to ride along the roads, via the restaurant before pickup. Null without a rider.</summary>
+    public double? MetersToGo()
+    {
+        if (!IsActive || Rider is not { } rider)
+        {
+            return null;
+        }
+        if (Status != OrderStatus.Assigned)
+        {
+            return Ahead(_route, RouteDuration, rider.Location).Meters;
+        }
+        var toRestaurant = _pickupRoute.Count >= 2
+            ? Ahead(_pickupRoute, PickupDuration, rider.Location).Meters
+            : rider.Location.DistanceTo(Restaurant.Location);
+        return toRestaurant + DistanceMeters;
+    }
+
+    /// <summary>
+    /// Re-estimates the delivery time from where things are now, by the time left on the routes
+    /// (§3.8), and moves the shown ETA towards it, smoothed.
     /// </summary>
     public void RefreshEta(DispatchPolicy policy, DateTimeOffset now)
     {
@@ -313,15 +403,43 @@ public sealed class Order
         {
             return;
         }
-        var toDrop = policy.Travel(DistanceMeters);
         var estimate = Status switch
         {
             // Nobody yet: at best the food is ready on time and goes straight out.
-            OrderStatus.Searching => Max(ReadyAt, now) + toDrop,
-            OrderStatus.Assigned => Max(ReadyAt, now + policy.Travel(RequireRider().Location.DistanceTo(Restaurant.Location))) + toDrop,
-            _ => now + policy.Travel(RequireRider().Location.DistanceTo(DropLocation)),
+            OrderStatus.Searching => Max(ReadyAt, now) + RouteDuration,
+            OrderStatus.Assigned => Max(ReadyAt, now + PickupAhead(RequireRider().Location, policy).Duration) + RouteDuration,
+            _ => now + Ahead(_route, RouteDuration, RequireRider().Location).Duration,
         };
         EstimatedDeliveryAt = policy.SmoothEta(EstimatedDeliveryAt, estimate);
+    }
+
+    /// <summary>What's left of the way to the restaurant from <paramref name="at"/>; straight, if there's no route.</summary>
+    private (double Meters, TimeSpan Duration) PickupAhead(GeoPoint at, DispatchPolicy policy)
+    {
+        if (_pickupRoute.Count >= 2)
+        {
+            return Ahead(_pickupRoute, PickupDuration, at);
+        }
+        var meters = at.DistanceTo(Restaurant.Location);
+        return (meters, policy.Travel(meters));
+    }
+
+    /// <summary>What's left of <paramref name="way"/> from the point on it nearest <paramref name="at"/>: its length, and its share of the ride time.</summary>
+    private static (double Meters, TimeSpan Duration) Ahead(IReadOnlyList<GeoPoint> way, TimeSpan duration, GeoPoint at)
+    {
+        var length = Polyline.Length(way);
+        if (length <= 0)
+        {
+            return (0, TimeSpan.Zero);
+        }
+        var meters = length - Polyline.Locate(way, at).Along;
+        return (meters, duration * (meters / length));
+    }
+
+    private void SetPickup(RoutePlan? way)
+    {
+        _pickupRoute = way?.Points ?? [];
+        PickupDuration = way?.Duration ?? TimeSpan.Zero;
     }
 
     private static DateTimeOffset Max(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;

@@ -26,10 +26,16 @@ internal sealed record Deliver(int RiderId, string Code) : SimAction;
 internal sealed record PlaceOrder(int CustomerId, PlaceOrderRequest Request) : SimAction;
 
 /// <summary>
+/// A free rider's way along the roads to where they drift. The worker asks the route planner and
+/// hands it back (<see cref="CitySimulation.WayFound"/>) before the next tick.
+/// </summary>
+internal sealed record FindWay(int RiderId, GeoPoint From, GeoPoint To) : SimAction;
+
+/// <summary>
 /// The city's behaviour (PLAN.md §3.7), with no I/O: given what the city looks like now, it decides
-/// what every rider does this tick and which orders come in. Riders follow their route at 18–28 km/h
-/// with a little noise, wait for the food and at the door, drift between restaurants when free and
-/// sometimes take a break. Some kitchens and some roads are slow, so "Running late" happens.
+/// what every rider does this tick and which orders come in. Riders follow their routes along the
+/// roads at 18–28 km/h with a little noise, wait for the food and at the door, drift along the roads
+/// between restaurants when free and sometimes take a break. Some kitchens and some roads are slow, so "Running late" happens.
 /// The same seed and the same city give the same decisions.
 /// </summary>
 internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcOffset, int? demoRiderId, int? demoCustomerId = null)
@@ -107,6 +113,15 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         return actions;
     }
 
+    /// <summary>The way a free rider asked for (<see cref="FindWay"/>), if they still want it.</summary>
+    public void WayFound(FindWay request, IReadOnlyList<GeoPoint> path)
+    {
+        if (_riders.TryGetValue(request.RiderId, out var plan) && plan.DriftTarget == request.To && plan.DriftWay is null)
+        {
+            plan.DriftWay = Way.Along(path, request.From);
+        }
+    }
+
     /// <summary>How busy the city is at this hour in Delhi: quiet at night, peaks at lunch and dinner.</summary>
     public static double DemandAt(int hour) => hour switch
     {
@@ -139,6 +154,9 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
                 ? new SetOnline(rider.Id, false)
                 : Drift(rider, plan, city, now, seconds);
         }
+        // The order takes them elsewhere: free again, they drift from there.
+        plan.DriftTarget = null;
+        plan.DriftWay = null;
         return task.Status switch
         {
             OrderStatus.Assigned => ToRestaurant(rider, task, plan, isDemo, now, seconds),
@@ -149,12 +167,13 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
 
     private SimAction ToRestaurant(SimulatedRider rider, SimulatedTask task, RiderPlan plan, bool isDemo, DateTimeOffset now, double seconds)
     {
-        if (rider.Location.DistanceTo(task.Restaurant) > AtStopMeters)
+        var job = JobFor(task);
+        var way = WayFor(job, PathTo(task.PickupRoute, rider.Location, task.Restaurant), rider.Location);
+        if (!way.Done)
         {
-            return Move(rider, Advance(rider.Location, task.Restaurant, Meters(plan.SpeedKmh * Noise(), seconds)));
+            return Move(rider, way.Ride(rider.Location, Meters(plan.SpeedKmh * Noise(), seconds)));
         }
         // At the restaurant: wait for the food, then collect it.
-        var job = JobFor(task);
         job.PickupAt ??= isDemo
             ? Later(now, task.ReadyAt) + options.DemoRiderPatience
             : Later(now, task.ReadyAt + Scaled(job.KitchenDelay)) + Scaled(job.PickupJitter);
@@ -165,37 +184,18 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     private SimAction ToDoor(SimulatedRider rider, SimulatedTask task, RiderPlan plan, bool isDemo, DateTimeOffset now, double seconds)
     {
         var job = JobFor(task);
-        var path = PathTo(task);
-        job.NextVertex ??= NextVertex(path, rider.Location);
-        if (job.NextVertex < path.Count)
+        var way = WayFor(job, PathTo(task.Route, task.Restaurant, task.Drop), rider.Location);
+        if (!way.Done)
         {
             var traffic = isDemo ? 1 : job.Traffic;
-            var meters = Meters(plan.SpeedKmh * traffic * Noise(), seconds);
-            var at = rider.Location;
-            while (meters > 0 && job.NextVertex < path.Count)
-            {
-                var vertex = path[job.NextVertex.Value];
-                var gap = at.DistanceTo(vertex);
-                if (gap <= meters)
-                {
-                    at = vertex;
-                    meters -= gap;
-                    job.NextVertex++;
-                }
-                else
-                {
-                    at = at.Move(at.BearingTo(vertex), meters);
-                    meters = 0;
-                }
-            }
-            return Move(rider, at);
+            return Move(rider, way.Ride(rider.Location, Meters(plan.SpeedKmh * traffic * Noise(), seconds)));
         }
         // At the door: the customer comes down with the code.
         job.DeliverAt ??= now + (isDemo ? options.DemoRiderPatience : Scaled(job.Handover));
         return now >= job.DeliverAt ? new Deliver(rider.Id, task.DeliveryCode) : Move(rider, rider.Location);
     }
 
-    private MoveRider? Drift(SimulatedRider rider, RiderPlan plan, SimulationCity city, DateTimeOffset now, double seconds)
+    private SimAction? Drift(SimulatedRider rider, RiderPlan plan, SimulationCity city, DateTimeOffset now, double seconds)
     {
         if (plan.DriftTarget is not { } target)
         {
@@ -206,10 +206,15 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
             target = next;
             plan.DriftTarget = next;
         }
-        var to = Advance(rider.Location, target, Meters(plan.DriftKmh * Noise(), seconds));
-        if (to.DistanceTo(target) <= AtStopMeters)
+        if (plan.DriftWay is not { } way)
+        {
+            return new FindWay(rider.Id, rider.Location, target);
+        }
+        var to = way.Ride(rider.Location, Meters(plan.DriftKmh * Noise(), seconds));
+        if (way.Done)
         {
             plan.DriftTarget = null;
+            plan.DriftWay = null;
             plan.BreakUntil = now + Scaled(Between(MinIdleBreak, MaxIdleBreak, _random));
         }
         return Move(rider, to);
@@ -334,29 +339,25 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         return job;
     }
 
-    /// <summary>The route, ending at the drop.</summary>
-    private static List<GeoPoint> PathTo(SimulatedTask task)
+    /// <summary>The route, ending at <paramref name="stop"/>; straight there from <paramref name="start"/> without one.</summary>
+    private static List<GeoPoint> PathTo(IReadOnlyList<GeoPoint> route, GeoPoint start, GeoPoint stop)
     {
-        var path = task.Route.Count > 0 ? task.Route.ToList() : [task.Restaurant];
-        if (path[^1].DistanceTo(task.Drop) > AtStopMeters)
+        var path = route.Count > 0 ? route.ToList() : [start];
+        if (path[^1].DistanceTo(stop) > AtStopMeters)
         {
-            path.Add(task.Drop);
+            path.Add(stop);
         }
         return path;
     }
 
-    /// <summary>The vertex to head for from <paramref name="at"/>: the one after the nearest, or the last.</summary>
-    private static int NextVertex(List<GeoPoint> path, GeoPoint at)
+    /// <summary>The job's way along <paramref name="path"/>, afresh when the path changes: the next leg, or a new route.</summary>
+    private static Way WayFor(Job job, List<GeoPoint> path, GeoPoint at)
     {
-        var nearest = 0;
-        for (var i = 1; i < path.Count; i++)
+        if (job.Way is not { } way || !way.Path.SequenceEqual(path))
         {
-            if (path[i].DistanceTo(at) < path[nearest].DistanceTo(at))
-            {
-                nearest = i;
-            }
+            job.Way = way = Way.Along(path, at);
         }
-        return Math.Max(1, nearest == path.Count - 1 ? nearest : nearest + 1);
+        return way;
     }
 
     private MoveRider Move(SimulatedRider rider, GeoPoint to)
@@ -366,9 +367,6 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
             : rider.Bearing;
         return new MoveRider(rider.Id, to, (bearing % 360 + 360) % 360);
     }
-
-    private static GeoPoint Advance(GeoPoint from, GeoPoint to, double meters) =>
-        from.DistanceTo(to) <= meters ? to : from.Move(from.BearingTo(to), meters);
 
     private static double Meters(double kmh, double seconds) => kmh / 3.6 * seconds;
 
@@ -413,6 +411,7 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         public double SpeedKmh { get; init; }
         public double DriftKmh { get; init; }
         public GeoPoint? DriftTarget { get; set; }
+        public Way? DriftWay { get; set; }
         public DateTimeOffset BreakUntil { get; set; }
     }
 
@@ -424,6 +423,41 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         public TimeSpan Handover { get; init; }
         public DateTimeOffset? PickupAt { get; set; }
         public DateTimeOffset? DeliverAt { get; set; }
-        public int? NextVertex { get; set; }
+        public Way? Way { get; set; }
+    }
+
+    /// <summary>A path a rider rides along, vertex by vertex, so they never cut a corner.</summary>
+    private sealed class Way(IReadOnlyList<GeoPoint> path, int next)
+    {
+        private int _next = next;
+
+        public IReadOnlyList<GeoPoint> Path { get; } = path;
+
+        public bool Done => _next >= Path.Count;
+
+        /// <summary>Along <paramref name="path"/> from <paramref name="at"/>, heading for the end of the leg they're on.</summary>
+        public static Way Along(IReadOnlyList<GeoPoint> path, GeoPoint at) => new(path, Polyline.Locate(path, at).Segment + 1);
+
+        /// <summary>Where riding <paramref name="meters"/> on from <paramref name="at"/> gets to.</summary>
+        public GeoPoint Ride(GeoPoint at, double meters)
+        {
+            while (meters > 0 && _next < Path.Count)
+            {
+                var vertex = Path[_next];
+                var gap = at.DistanceTo(vertex);
+                if (gap <= meters)
+                {
+                    at = vertex;
+                    meters -= gap;
+                    _next++;
+                }
+                else
+                {
+                    at = at.Move(at.BearingTo(vertex), meters);
+                    meters = 0;
+                }
+            }
+            return at;
+        }
     }
 }

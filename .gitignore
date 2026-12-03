@@ -89,3 +89,8 @@ playwright/.cache/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# ---------------------------------------------------------------
+# Road data for OSRM (tools/prepare-osrm.mjs): large and rebuilt locally
+# ---------------------------------------------------------------
+/data/

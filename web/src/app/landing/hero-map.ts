@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { lngLat, splitRoute, type LngLat } from '../dispatch/route-geometry';
+import { lngLat, splitRoute, viaRestaurant, type LngLat } from '../dispatch/route-geometry';
 import { MapView } from '../map/map-view';
 import { addLandingHeroMarkers, landingHeroScale, setMarkerData } from '../map/markers';
 import { tokens } from '../tokens';
@@ -345,7 +345,9 @@ function routeAhead(order: OrderDetails, at: LngLat): LngLat[] {
     order.route.length >= 2
       ? order.route.map(lngLat)
       : [lngLat(order.restaurant.location), lngLat(order.drop.location)];
-  return order.status === 'Assigned' ? [at, ...route] : splitRoute(route, at)[1];
+  return order.status === 'Assigned'
+    ? viaRestaurant(route, order.pickupRoute?.map(lngLat), at)
+    : splitRoute(route, at)[1];
 }
 
 /** The restaurants nearby, and the demo order's own restaurant and drop while it's on the go. */

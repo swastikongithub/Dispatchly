@@ -50,6 +50,19 @@ export function splitRoute(route: readonly LngLat[], at: LngLat): [LngLat[], Lng
   ];
 }
 
+/**
+ * The way still to ride before the pickup: on from the rider along their way to the restaurant,
+ * then the route from it to the door. Without a way to the restaurant, straight to it.
+ */
+export function viaRestaurant(
+  route: readonly LngLat[],
+  pickupRoute: readonly LngLat[] | undefined,
+  at: LngLat,
+): LngLat[] {
+  if (!pickupRoute || pickupRoute.length < 2) return [at, ...route];
+  return [...splitRoute(pickupRoute, at)[1], ...route.slice(1)];
+}
+
 /** The length of a line in metres. */
 export function lineLength(line: readonly LngLat[]): number {
   let total = 0;
