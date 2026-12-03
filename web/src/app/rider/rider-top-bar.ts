@@ -31,12 +31,17 @@ import { RiderStore } from './rider-store';
         role="switch"
         class="online"
         [attr.aria-checked]="online()"
-        [attr.aria-busy]="switching() || null"
+        [attr.aria-busy]="switching() || !store.self() || null"
         [disabled]="!store.self()"
         (click)="toggled.emit()"
       >
         Online
-        <span class="toggle" aria-hidden="true"><span class="thumb"></span></span>
+        <!-- Unknown until the day loads: an empty track, then the thumb where it belongs, not sliding there. -->
+        <span class="toggle" aria-hidden="true" [uiSkeleton]="!store.self()">
+          @if (store.self()) {
+            <span class="thumb"></span>
+          }
+        </span>
       </button>
       <app-account-menu [floating]="true" />
     </div>
