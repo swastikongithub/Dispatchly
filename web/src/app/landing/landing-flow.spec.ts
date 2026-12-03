@@ -42,7 +42,7 @@ describe('landing copy', () => {
     );
     expect(heroSentence(order('InTransit'), 300, 'Mathura Road')).toBe('Aman is around the corner');
     expect(heroSentence(order('Delivered', { deliveredAt: '2026-11-27T14:34:00Z' }), 0, null)).toBe(
-      'Delivered at 8:04 PM',
+      'Delivered at 8:04\u00a0PM',
     );
   });
 
