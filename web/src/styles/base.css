@@ -27,6 +27,20 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* Between pages: a 220 ms crossfade, and the wordmark moves to its new place (PLAN.md §6.1). */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: var(--duration-base);
+    animation-timing-function: var(--ease-standard);
+  }
+  /* Within one page (app.config.ts), the swap is instant. */
+  html:active-view-transition-type(instant)::view-transition-group(*),
+  html:active-view-transition-type(instant)::view-transition-old(*),
+  html:active-view-transition-type(instant)::view-transition-new(*) {
+    animation: none;
+  }
+
   /* Reduced motion: state changes still happen, they just don't move (PLAN.md §6.1). */
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -36,6 +50,12 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0s !important;
       scroll-behavior: auto !important;
+    }
+    /* A rule of its own: in the list above, a browser without view transitions would drop it all. */
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation-duration: 0s !important;
     }
   }
 }

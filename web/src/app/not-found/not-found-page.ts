@@ -47,6 +47,8 @@ import { Button, Wordmark } from '../ui';
       display: flex;
       color: inherit;
       text-decoration: none;
+      /* Moves to its place on the next page (base.css). */
+      view-transition-name: wordmark;
     }
     .body {
       flex: 1;

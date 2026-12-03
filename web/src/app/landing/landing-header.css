@@ -11,6 +11,8 @@
   display: flex;
   text-decoration: none;
   color: var(--color-dark-text-primary-landing);
+  /* Moves to its place on the next page (base.css). */
+  view-transition-name: wordmark;
 }
 .nav {
   display: flex;
