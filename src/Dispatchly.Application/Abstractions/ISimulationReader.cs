@@ -19,7 +19,8 @@ public interface ISimulationReader
 
 public sealed record SimulationCity(IReadOnlyList<SimulatedRestaurant> Restaurants, IReadOnlyList<int> CustomerIds);
 
-public sealed record SimulatedRestaurant(int Id, string Area, GeoPoint Location, IReadOnlyList<string> MenuItemIds);
+/// <param name="ZoneId">The zone it's in, whose riders alone are searched for its orders (PLAN.md §3.3); null in none.</param>
+public sealed record SimulatedRestaurant(int Id, string Area, GeoPoint Location, IReadOnlyList<string> MenuItemIds, int? ZoneId = null);
 
 /// <param name="HasAccount">
 /// A rider a dispatcher added is a person: like the demo rider, only they go on and off shift.

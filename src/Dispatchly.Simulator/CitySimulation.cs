@@ -45,7 +45,10 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     public const double SpeedNoise = 0.10;
     public const double BearingNoiseDegrees = 3;
 
-    /// <summary>Free riders drift slowly to a spot near one of the closest restaurants, then wait there a while.</summary>
+    /// <summary>
+    /// Free riders drift slowly to a spot near one of the closest restaurants in their home zone, then
+    /// wait there a while.
+    /// </summary>
     public const double MinDriftKmh = 4;
     public const double MaxDriftKmh = 8;
     public const double DriftRadiusMeters = 450;
@@ -199,7 +202,7 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     {
         if (plan.DriftTarget is not { } target)
         {
-            if (now < plan.BreakUntil || DriftTarget(rider.Location, city) is not { } next)
+            if (now < plan.BreakUntil || DriftTarget(rider, city) is not { } next)
             {
                 return null;
             }
@@ -220,13 +223,22 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         return Move(rider, to);
     }
 
-    private GeoPoint? DriftTarget(GeoPoint from, SimulationCity city)
+    /// <summary>
+    /// Each rider keeps to one side of the Yamuna, as many to a side as it has restaurants, so each
+    /// side's orders find a rider: only riders in the restaurant's zone are searched (PLAN.md §3.3).
+    /// </summary>
+    private GeoPoint? DriftTarget(SimulatedRider rider, SimulationCity city)
     {
         if (city.Restaurants.Count == 0)
         {
             return null;
         }
-        var nearest = city.Restaurants.OrderBy(r => r.Location.DistanceTo(from)).Take(DriftAmongNearest).ToList();
+        var home = city.Restaurants[rider.Id % city.Restaurants.Count].ZoneId;
+        var nearest = city.Restaurants
+            .Where(r => r.ZoneId == home)
+            .OrderBy(r => r.Location.DistanceTo(rider.Location))
+            .Take(DriftAmongNearest)
+            .ToList();
         var around = nearest[_random.Next(nearest.Count)].Location;
         return around.Move(_random.NextDouble() * 360, _random.NextDouble() * DriftRadiusMeters);
     }

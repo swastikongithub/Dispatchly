@@ -294,6 +294,38 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void Free_riders_keep_to_their_home_zone_as_many_to_a_zone_as_it_has_restaurants()
+    {
+        // Three restaurants on one side of a river and one 4 km away on the other; everyone starts on the first side.
+        SimulatedRestaurant[] restaurants =
+        [
+            Restaurant(1, "West 1", KhanMarket) with { ZoneId = 1 },
+            Restaurant(2, "West 2", KhanMarket.Move(0, 1_000)) with { ZoneId = 1 },
+            Restaurant(3, "West 3", KhanMarket.Move(180, 1_000)) with { ZoneId = 1 },
+            Restaurant(4, "East", KhanMarket.Move(90, 4_000)) with { ZoneId = 2 },
+        ];
+        var east = restaurants[3].Location;
+        var riders = Enumerable.Range(1, 40).Select(id => Rider(id, KhanMarket.Move(id * 37 % 360, 200))).ToArray();
+        var city = new FakeCity(Simulation(), new SimulationCity(restaurants, [101]), Lunch, riders);
+        var crossed = new HashSet<int>();
+
+        for (var i = 0; i < 1_080; i++)
+        {
+            foreach (var move in city.Tick(TimeSpan.FromSeconds(10)).OfType<MoveRider>())
+            {
+                if (move.To.DistanceTo(east) <= DriftRadiusMeters + 1)
+                {
+                    crossed.Add(move.RiderId);
+                }
+            }
+        }
+
+        // A quarter of the riders, one restaurant in four, have gone over and stay there.
+        Assert.Equal(Enumerable.Range(1, 40).Where(id => id % 4 == 3), crossed.Order());
+        Assert.All(crossed, id => Assert.InRange(city.Riders[id].Location.DistanceTo(east), 0, DriftRadiusMeters + 1));
+    }
+
+    [Fact]
     public void Orders_come_in_at_the_set_rate_shaped_by_the_hour()
     {
         var options = new SimulatorOptions { OrdersPerMinute = 10 };
