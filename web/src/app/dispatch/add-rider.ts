@@ -230,7 +230,9 @@ const EMPTY: NewRider = { name: '', email: '', phone: '', vehicle: '', plate: ''
         }
 
         <div class="actions">
-          <button type="button" uiButton="secondary" size="lg" (click)="closed.emit()">Cancel</button>
+          <button type="button" uiButton="secondary" size="lg" (click)="closed.emit()">
+            Cancel
+          </button>
           <button type="submit" uiButton="primary" [loading]="saving()">
             {{ saving() ? 'Adding rider…' : 'Add rider' }}
           </button>
