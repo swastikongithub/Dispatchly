@@ -82,3 +82,11 @@ internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopes) : IHealth
             : HealthCheckResult.Unhealthy("Can't reach the database.");
     }
 }
+
+internal sealed class RedisHealthCheck(IServiceProvider services) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default) =>
+        await InfrastructureServices.CanReachRedisAsync(services)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy("Can't reach Redis.");
+}

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- API and database tests against a real PostGIS (Testcontainers, so Docker must be running),
+  <!-- API and database tests against a real PostGIS and Redis (Testcontainers, so Docker must be running),
        including the 50-concurrent-orders assignment test. -->
 
   <PropertyGroup>
@@ -12,6 +12,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.Redis" />
   </ItemGroup>
 
   <ItemGroup>

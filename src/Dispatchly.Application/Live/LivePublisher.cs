@@ -12,7 +12,9 @@ namespace Dispatchly.Application.Live;
 /// taken before that read: a client that applies only messages newer than its snapshot never
 /// applies anything older than what it already has (docs/realtime.md, "Recovery").
 /// </summary>
-public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetNames streets, DispatchPolicy policy, TimeProvider clock) : ILiveEvents
+public sealed class LivePublisher(
+    IDispatchReader reader, ILivePositions positions, ILiveHub hub, IStreetNames streets, DispatchPolicy policy, TimeProvider clock)
+    : ILiveEvents
 {
     public async Task OrderPlacedAsync(Order order, CancellationToken ct)
     {
@@ -97,7 +99,7 @@ public sealed class LivePublisher(IDispatchReader reader, ILiveHub hub, IStreetN
 
     private async Task SendTaskAsync(int riderId, string message, DateTimeOffset at, CancellationToken ct)
     {
-        if (await RiderTaskViews.BuildAsync(reader, policy, clock, riderId, ct) is { } view)
+        if (await RiderTaskViews.BuildAsync(reader, positions, policy, clock, riderId, ct) is { } view)
         {
             await hub.SendAsync(LiveGroups.Rider(riderId), message, [view, at], ct);
         }

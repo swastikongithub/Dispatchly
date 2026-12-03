@@ -42,7 +42,7 @@ public sealed class SimulatorTests(PostgisServer postgis)
         var placed = await PlaceAsync(app, restaurant, customer.Id);
         Assert.Equal(rider.Id, placed.Rider?.Id);
 
-        await using var simulator = TestApp.Start(app.ConnectionString, Simulator());
+        await using var simulator = app.Another(Simulator());
         var order = await WaitForAsync(app, placed.Code, o => o.Status == OrderStatus.Delivered, TimeSpan.FromSeconds(60));
 
         Assert.Equal(FullTimeline, order.Timeline.Select(e => e.Type));
@@ -76,7 +76,7 @@ public sealed class SimulatorTests(PostgisServer postgis)
         var settings = Simulator(ordersPerMinute: 240);
         settings["Workers:AssignmentRetry"] = "true";
         settings["Dispatch:RetryInterval"] = "00:00:00.300";
-        await using (TestApp.Start(app.ConnectionString, settings))
+        await using (app.Another(settings))
         {
             await WaitUntilAsync(app, db => db.Orders.CountAsync(o => o.Status == OrderStatus.Delivered, Ct), n => n >= 3, TimeSpan.FromSeconds(60));
         }
@@ -119,7 +119,7 @@ public sealed class SimulatorTests(PostgisServer postgis)
         var placed = await PlaceAsync(app, restaurant, customer.Id);
         Assert.Equal(neha.Id, placed.Rider?.Id);
 
-        await using var simulator = TestApp.Start(app.ConnectionString, Simulator(patience: patience));
+        await using var simulator = app.Another(Simulator(patience: patience));
         var order = await WaitForAsync(app, placed.Code, o => o.Status == OrderStatus.Delivered, TimeSpan.FromSeconds(60));
 
         Assert.Equal(FullTimeline, order.Timeline.Select(e => e.Type));
@@ -148,7 +148,7 @@ public sealed class SimulatorTests(PostgisServer postgis)
         var placed = await PlaceAsync(app, restaurant, customer.Id);
         var visitor = app.Rider(neha.Id);
 
-        await using var simulator = TestApp.Start(app.ConnectionString, Simulator(patience: TimeSpan.FromMinutes(10)));
+        await using var simulator = app.Another(Simulator(patience: TimeSpan.FromMinutes(10)));
 
         // She rides to the café and waits there.
         await WaitUntilAsync(app, db => RiderAsync(db, neha.Id), r => r.Location.DistanceTo(restaurant.Location) <= 1, TimeSpan.FromSeconds(30));

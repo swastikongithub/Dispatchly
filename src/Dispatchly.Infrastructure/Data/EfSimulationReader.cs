@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dispatchly.Infrastructure.Data;
 
 /// <summary>What the city simulator sees. Read only: it changes things through the use cases.</summary>
-internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationReader
+internal sealed class EfSimulationReader(DispatchlyDbContext db, ILivePositions positions) : ISimulationReader
 {
     public async Task<SimulationCity> CityAsync(CancellationToken ct)
     {
@@ -22,7 +22,8 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationRe
 
     public async Task<IReadOnlyList<SimulatedRider>> RidersAsync(CancellationToken ct)
     {
-        var riders = await db.Riders.AsNoTracking().OrderBy(r => r.Id).ToListAsync(ct);
+        // Where they are now: the database has a free rider's position only now and then.
+        var riders = await positions.LatestAsync(await db.Riders.AsNoTracking().OrderBy(r => r.Id).ToListAsync(ct), ct);
         var tasks = await db.Orders
             .AsNoTracking()
             .Where(o => o.RiderId != null && o.Status != OrderStatus.Delivered && o.Status != OrderStatus.Cancelled)

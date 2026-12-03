@@ -229,7 +229,7 @@ public sealed class AccountTests(PostgisServer postgis)
     public async Task Seeding_the_dispatcher_again_keeps_the_account()
     {
         await using var first = await TestApp.StartAsync(postgis, Seed.None, SeededDispatcher);
-        await using var again = TestApp.Start(first.ConnectionString, new Dictionary<string, string?>
+        await using var again = first.Another(new Dictionary<string, string?>
         {
             ["Accounts:Dispatcher:Email"] = DispatcherEmail,
             ["Accounts:Dispatcher:Password"] = "a different password",

@@ -35,6 +35,12 @@ public sealed record DispatchPolicy
     /// <summary>A rider farther than this from their route has left it, and gets a new one (§3.8).</summary>
     public double OffRouteMeters { get; init; } = 150;
 
+    /// <summary>
+    /// How often the database gets a free rider's position. Every fix goes to Redis for the live
+    /// map; on a delivery, every fix goes to the database too.
+    /// </summary>
+    public TimeSpan FreeRiderSaveInterval { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Rider pay per delivery: a base fee plus a rate per km of the route, rounded to whole rupees.</summary>
     public int RiderPayBasePaise { get; init; } = 3_000;
 

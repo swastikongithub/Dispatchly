@@ -4,12 +4,13 @@ using Dispatchly.Domain.Orders;
 namespace Dispatchly.Application.Live;
 
 /// <summary>
-/// One live tick (every 2 s, PLAN.md §3.6): every on-shift rider in one <c>riders:batch</c>, each
-/// customer's rider in <c>rider:position</c>, and <c>eta:changed</c> and <c>stats:changed</c> only
+/// One live tick (every 2 s, PLAN.md §3.6): every on-shift rider at their latest fix in one
+/// <c>riders:batch</c>, each customer's rider in <c>rider:position</c>, and <c>eta:changed</c> and <c>stats:changed</c> only
 /// for what changed since the last tick. All messages of a tick carry the same time.
 /// </summary>
 public sealed class LiveBroadcaster(
     IDispatchReader reader,
+    ILivePositions positions,
     StatsQueries stats,
     ILiveHub hub,
     IStreetNames streets,
@@ -19,12 +20,14 @@ public sealed class LiveBroadcaster(
     public async Task TickAsync(CancellationToken ct)
     {
         var at = clock.GetUtcNow();
-        var riders = await reader.OnShiftRidersAsync(ct);
+        var riders = await positions.LatestAsync(await reader.OnShiftRidersAsync(ct), ct);
         var batch = new RidersBatch(at, [.. riders.Select(r => r.ToPoint())]);
         await hub.SendAsync(LiveGroups.Dispatch, LiveMessages.RidersBatch, [batch], ct);
         await hub.SendAsync(LiveGroups.Public, LiveMessages.RidersBatch, [batch], ct);
 
         var orders = await reader.ActiveOrdersAsync(status: null, late: null, ct);
+        // The database has every fix of a rider on a delivery, but not those from just before they got it.
+        await positions.LatestAsync([.. orders.Select(o => o.Rider).OfType<Domain.Riders.Rider>()], ct);
         foreach (var order in orders)
         {
             if (order.Rider is { } rider)
