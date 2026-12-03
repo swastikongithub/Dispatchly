@@ -84,7 +84,7 @@ const SKELETON_ROWS = 6;
     Segmented,
   ],
   templateUrl: './order-page.html',
-  styleUrls: ['../auth/auth-fields.css', './order-page.css'],
+  styleUrls: ['../auth/auth-fields.css', './order-page.css', './order-steps.css'],
   host: { class: 'theme-light' },
 })
 export class OrderPage {
