@@ -194,6 +194,18 @@ export function signedInAs(role: Role): CanActivateFn {
 }
 
 /**
+ * Lets in an account, whatever its role. Anyone else signs in first; a demo session, which has no
+ * account to change, goes to its own page.
+ */
+export const signedInAccount: CanActivateFn = () => {
+  const auth = inject(AuthSession);
+  const router = inject(Router);
+  const session = auth.current();
+  if (!session || !auth.is(session.role)) return router.parseUrl('/signin');
+  return session.demo ? router.parseUrl(PAGES[session.role][0]!) : true;
+};
+
+/**
  * Keeps a signed-in account off the sign-in page: it goes to its own page instead, until it signs
  * out. A demo session may come back, to try another role or sign in for real.
  */

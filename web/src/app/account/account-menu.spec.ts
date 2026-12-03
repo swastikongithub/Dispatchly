@@ -43,8 +43,12 @@ const addresses: Address[] = [
 
 describe('AccountMenu', () => {
   let http: HttpTestingController;
+  /** Whether the screen is a phone's (jsdom has no media queries). */
+  let phone = false;
 
   beforeEach(() => {
+    phone = false;
+    vi.stubGlobal('matchMedia', () => ({ matches: phone }));
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('dispatchly.account', JSON.stringify(session));
@@ -58,9 +62,12 @@ describe('AccountMenu', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
 
-  async function openSettings() {
+  async function openMenu() {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -74,6 +81,11 @@ describe('AccountMenu', () => {
       .expectOne('/api/v1/me')
       .flush({ name: 'Riya Kapoor', email: 'riya@example.com', phone: '+91 98765 43210' });
     await fixture.whenStable();
+    return { fixture, el, button };
+  }
+
+  async function openSettings() {
+    const { fixture, el, button } = await openMenu();
     button('Settings').click();
     fixture.detectChanges();
     http.expectOne('/api/v1/customer/addresses').flush(addresses);
@@ -91,6 +103,17 @@ describe('AccountMenu', () => {
     const rows = [...el.querySelectorAll('app-address-list .row:not(.add) .title')];
     expect(rows.map((r) => r.textContent!.trim())).toEqual(['Home', 'Work']);
     expect(TestBed.inject(Router).url).toBe('/');
+  });
+
+  it('opens the settings as a page of their own on a phone, and closes', async () => {
+    phone = true;
+    const { fixture, el, button } = await openMenu();
+
+    button('Settings').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/settings');
+    expect(el.querySelector('.menu')).toBeNull();
   });
 
   it('steps back to the menu on Esc', async () => {

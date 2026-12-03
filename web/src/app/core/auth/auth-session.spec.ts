@@ -22,6 +22,7 @@ import {
   destinationFor,
   landing,
   openedFrom,
+  signedInAccount,
   signedInAs,
   signedOut,
   type Session,
@@ -174,6 +175,33 @@ describe('AuthSession', () => {
     TestBed.resetTestingModule();
     setup();
     expect(guard()).toBe(true);
+  });
+
+  it('lets an account of any role into its settings, a demo to its own page, no one to sign in', () => {
+    const guard = () =>
+      TestBed.runInInjectionContext(() => signedInAccount({} as never, {} as never));
+    const url = (tree: unknown) => TestBed.inject(Router).serializeUrl(tree as UrlTree);
+
+    localStorage.setItem(
+      'dispatchly.account',
+      JSON.stringify(session({ role: 'Rider', riderId: 3, customerId: null })),
+    );
+    setup();
+    expect(guard()).toBe(true);
+
+    localStorage.clear();
+    sessionStorage.setItem(
+      'dispatchly.session',
+      JSON.stringify(session({ role: 'Dispatcher', customerId: null, demo: true })),
+    );
+    TestBed.resetTestingModule();
+    setup();
+    expect(url(guard())).toBe('/dispatch');
+
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+    setup();
+    expect(url(guard())).toBe('/signin');
   });
 
   it('sends the token, except where a page brings its own', async () => {

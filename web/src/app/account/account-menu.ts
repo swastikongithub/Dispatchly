@@ -21,36 +21,37 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { API_BEARER, ApiClient } from '../core/api/api-client';
 import { AuthSession } from '../core/auth/auth-session';
-import { MAX_ADDRESSES, type Address } from '../order/order-flow';
-import { Avatar, Button, IconButton, Loader } from '../ui';
-import { AddressList } from './address-list';
-import { PhoneForm, type Profile } from './phone-form';
+import { tokens } from '../tokens';
+import { Avatar, IconButton } from '../ui';
+import { AccountSettings } from './account-settings';
+import { type Profile } from './phone-form';
 
 /** The menu, or its settings in the same place. */
 type View = 'menu' | 'settings';
 
 /**
+ * Phones and tablets, where the pages are a sheet under the map: Settings is a page of its own
+ * there, not the menu grown long.
+ */
+const SETTINGS_PAGE = `(max-width: ${parseFloat(tokens.layout.breakpoints.dashboardDrawer) - 1}px)`;
+
+/**
  * The signed-in account (PLAN.md §5.5, for approval): who it is, a dispatcher's Add rider,
- * Settings and Sign out. Settings open in the menu itself: the name with the phone number and email
- * under it, a customer's phone number and saved addresses, and Sign out. An address opens on the
- * order page's map, where its pin is moved. Built from the avatar, the panel, the sign-in page's
- * field, and the support panel's head and rows. It opens below its avatar and closes on Esc or a
- * click outside.
+ * Settings and Sign out. On desktop, Settings (`AccountSettings`) open in the menu itself; on
+ * phones they're a page of their own, `/settings`. Built from the avatar, the panel, and the
+ * support panel's head and rows. It opens below its avatar and closes on Esc or a click outside.
  */
 @Component({
   selector: 'app-account-menu',
   imports: [
-    AddressList,
+    AccountSettings,
     Avatar,
-    Button,
     IconButton,
-    Loader,
     LucideChevronLeft,
     LucideChevronRight,
     LucideLogOut,
     LucideSettings,
     LucideUserPlus,
-    PhoneForm,
   ],
   // Its own client, so on a page whose calls go as the demo customer it still asks as the visitor.
   providers: [ApiClient, { provide: API_BEARER, useValue: null }],
@@ -103,71 +104,7 @@ type View = 'menu' | 'settings';
               <h2 class="title" id="account-settings-title">Settings</h2>
             </div>
 
-            <div class="who">
-              <ui-avatar [name]="name()" aria-hidden="true" />
-              <span class="text">
-                <span class="name">{{ name() }}</span>
-                @if (profile(); as profile) {
-                  <span class="sub">{{ profile.phone || 'No phone number yet' }}</span>
-                  @if (profile.email) {
-                    <span class="sub">{{ profile.email }}</span>
-                  }
-                } @else if (failed()) {
-                  <span class="sub">
-                    Couldn’t load your details.
-                    <button type="button" class="retry" (click)="load()">Try again</button>
-                  </span>
-                } @else {
-                  <span class="sub ui-skeleton">+91 98765 43210</span>
-                  <span class="sub ui-skeleton">name@example.com</span>
-                }
-              </span>
-            </div>
-
-            @if (customerAccount() && profile(); as me) {
-              <app-phone-form
-                class="section"
-                fieldId="account-phone"
-                [current]="me.phone"
-                (saved)="profile.set($event)"
-              />
-            }
-
-            @if (customerAccount()) {
-              <section class="section addresses" aria-labelledby="account-addresses-title">
-                <h3 class="section-title" id="account-addresses-title">Saved addresses</h3>
-                @if (addresses(); as addresses) {
-                  @if (addresses.length === 0) {
-                    <p class="quiet">No saved addresses yet.</p>
-                  }
-                  <app-address-list
-                    mode="edit"
-                    label="Saved addresses"
-                    [addresses]="addresses"
-                    [canAdd]="addresses.length < maxAddresses"
-                    (pick)="openAddress($event.label)"
-                    (add)="openAddress(null)"
-                  />
-                } @else if (addressesFailed()) {
-                  <p class="quiet" role="alert">
-                    Couldn’t load your addresses.
-                    <button type="button" uiButton="menu" (click)="loadAddresses()">
-                      Try again
-                    </button>
-                  </p>
-                } @else {
-                  <ui-loader class="addresses-loading" label="Loading your addresses" />
-                }
-              </section>
-            }
-
-            <ul class="rows">
-              <li>
-                <button type="button" class="row" (click)="session.signOut()">
-                  <svg lucideLogOut aria-hidden="true"></svg>Sign out
-                </button>
-              </li>
-            </ul>
+            <app-account-settings [(profile)]="profile" (leave)="close(false)" />
           </div>
         } @else {
           <div class="view" [animate.enter]="settled() ? 'view-in' : ''">
@@ -216,6 +153,7 @@ type View = 'menu' | 'settings';
       </div>
     }
   `,
+  styleUrl: './account.css',
   styles: `
     :host {
       position: relative;
@@ -277,135 +215,9 @@ type View = 'menu' | 'settings';
       }
     }
 
-    /* Settings: the support panel's head. */
-    .head {
-      display: flex;
-      align-items: center;
-      gap: var(--spacing-8);
-    }
-    .title {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: var(--text-panel-title);
-      font-weight: var(--text-panel-title--font-weight);
-      letter-spacing: var(--text-panel-title--letter-spacing);
-    }
-
-    .who {
-      display: flex;
-      align-items: center;
-      gap: var(--spacing-12);
-      padding: 0 var(--spacing-4);
-    }
-    .text {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: var(--spacing-2);
-    }
-    .name {
-      font-size: var(--text-body-small);
-      font-weight: var(--font-weight-semibold);
-      color: var(--ui-text-primary);
-    }
-    .sub {
-      width: fit-content;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: var(--text-meta);
-      color: var(--ui-text-secondary);
-    }
     /* The demo line is read in full; only an email that doesn't fit is cut. */
     .sub.wrap {
       white-space: normal;
-    }
-    .retry {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--ui-accent-text);
-      font: inherit;
-      font-weight: var(--font-weight-semibold);
-      cursor: pointer;
-    }
-
-    /* Each part under a hairline, as the menu's rows are. */
-    .section {
-      padding: var(--spacing-14) var(--spacing-4) 0;
-      border-top: var(--border-width-hairline) solid var(--ui-divider);
-    }
-    .addresses {
-      padding-left: 0;
-      padding-right: 0;
-    }
-    .section-title {
-      margin: 0 var(--spacing-4) var(--spacing-4);
-      font-size: var(--text-ui);
-      font-weight: var(--font-weight-medium);
-      color: var(--ui-text-secondary);
-    }
-    /*
-     * The list's rows reach past its edges by their padding, as in the order page's sheet; here
-     * they line up with the menu's own rows instead.
-     */
-    app-address-list {
-      margin: 0 var(--spacing-8);
-    }
-    .quiet {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--spacing-8);
-      margin: 0;
-      padding: var(--spacing-8) var(--spacing-4);
-      font-size: var(--text-ui);
-      color: var(--ui-text-secondary);
-    }
-    .addresses-loading {
-      padding: var(--spacing-16) 0;
-    }
-
-    .rows {
-      list-style: none;
-      margin: 0;
-      padding: var(--spacing-8) 0 0;
-      border-top: var(--border-width-hairline) solid var(--ui-divider);
-    }
-    .row {
-      display: flex;
-      align-items: center;
-      gap: var(--spacing-10);
-      width: 100%;
-      min-height: var(--spacing-min-touch-target);
-      padding: 0 var(--spacing-8);
-      border: 0;
-      border-radius: var(--radius-item);
-      background: none;
-      color: var(--ui-text-primary);
-      font: inherit;
-      font-size: var(--text-ui);
-      font-weight: var(--font-weight-medium);
-      text-decoration: none;
-      cursor: pointer;
-      transition: background-color var(--duration-fast) var(--ease-standard);
-    }
-    .row:hover {
-      background: var(--ui-raised-hover);
-    }
-    .row:focus-visible {
-      outline: var(--focus-width) solid var(--ui-focus);
-      outline-offset: calc(var(--focus-width) * -1);
-    }
-    .row svg {
-      flex: none;
-      width: var(--icon-size-18);
-      height: var(--icon-size-18);
-      color: var(--ui-text-secondary);
-    }
-    .row .end {
-      margin-left: auto;
     }
   `,
   host: {
@@ -438,18 +250,11 @@ export class AccountMenu {
   protected readonly settled = signal(false);
   protected readonly profile = signal<Profile | null>(null);
   protected readonly failed = signal(false);
-  /** A customer's saved addresses: null until they're in. */
-  protected readonly addresses = signal<Address[] | null>(null);
-  protected readonly addressesFailed = signal(false);
-  protected readonly maxAddresses = MAX_ADDRESSES;
 
   protected readonly name = computed(() => this.session.current()?.name ?? '');
   protected readonly demo = computed(() => this.session.current()?.demo ?? false);
   protected readonly roleLabel = computed(() => this.session.current()?.role.toLowerCase() ?? '');
   protected readonly label = computed(() => `Account: ${this.name()}`);
-  protected readonly customerAccount = computed(
-    () => !this.demo() && this.session.current()?.role === 'Customer',
-  );
   protected readonly dispatcherAccount = computed(
     () => !this.demo() && this.session.current()?.role === 'Dispatcher',
   );
@@ -466,27 +271,19 @@ export class AccountMenu {
   }
 
   protected showSettings(): void {
+    if (matchMedia(SETTINGS_PAGE).matches) {
+      this.close(false);
+      void this.router.navigateByUrl('/settings');
+      return;
+    }
     this.view.set('settings');
     this.settled.set(true);
-    if (this.customerAccount()) void this.loadAddresses();
     afterNextRender(() => this.backButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected showMenu(): void {
     this.view.set('menu');
     afterNextRender(() => this.settingsRow()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  /**
-   * An address (or a new one, `null`) opens on the order page's map, to move its pin, rename or
-   * delete it. On the order page it takes the place of the step; from anywhere else it's a page on.
-   */
-  protected openAddress(label: string | null): void {
-    this.close(false);
-    void this.router.navigate(['/order'], {
-      queryParams: label === null ? { add: 1 } : { edit: label },
-      replaceUrl: this.router.url.split(/[?#]/)[0] === '/order',
-    });
   }
 
   protected add(): void {
@@ -520,15 +317,6 @@ export class AccountMenu {
     } catch {
       // Tried again the next time the menu opens.
       if (!this.profile()) this.failed.set(true);
-    }
-  }
-
-  protected async loadAddresses(): Promise<void> {
-    this.addressesFailed.set(false);
-    try {
-      this.addresses.set(await firstValueFrom(this.api.get('/api/v1/customer/addresses')));
-    } catch {
-      if (!this.addresses()) this.addressesFailed.set(true);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -18,7 +18,7 @@ import { AddressForm } from '../account/address-form';
 import { AddressList } from '../account/address-list';
 import { isPhone, serverError } from '../auth/auth-form';
 import { ApiClient, problemOf } from '../core/api/api-client';
-import { AuthSession, backWithin } from '../core/auth/auth-session';
+import { AuthSession, backWithin, openedFrom } from '../core/auth/auth-session';
 import { km } from '../dispatch/queue';
 import { lngLat } from '../dispatch/route-geometry';
 import {
@@ -91,8 +91,11 @@ export class OrderPage {
   private readonly api = inject(ApiClient);
   private readonly session = inject(AuthSession);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   /** Off the page: back home, the way the customer came, never to the landing page. */
   private readonly leave = backWithin(['/home']);
+  /** The settings page opened an address here, and is still the page before. */
+  private readonly fromSettingsPage = openedFrom()?.split(/[?#]/)[0] === '/settings';
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   private readonly sheetRef = viewChild(BottomSheet);
   private readonly addressForm = viewChild(AddressForm);
@@ -236,6 +239,16 @@ export class OrderPage {
     }
   }
 
+  /**
+   * Done with an address the settings page opened: Back to it, where the addresses are. Says if
+   * that's where the customer goes.
+   */
+  private backToSettingsPage(): boolean {
+    if (!this.fromSettings() || !this.fromSettingsPage) return false;
+    this.location.back();
+    return true;
+  }
+
   /** Off the settings' address: the page is the order page again, without `?edit=` or `?add=`. */
   private leaveSettings(): void {
     void this.router.navigate([], {
@@ -246,14 +259,16 @@ export class OrderPage {
   }
 
   /**
-   * Saved. Added from the list of addresses, it's where the order goes now. From the settings, the
-   * order goes where it went, unless that's the address just changed.
+   * Saved. Added from the list of addresses, it's where the order goes now. From the settings page,
+   * it's back there. From the menu's settings, the order goes where it went, unless that's the
+   * address just changed.
    */
   protected addressSaved(saved: Address): void {
     if (!this.fromSettings()) {
       this.deliverTo(saved, true);
       return;
     }
+    if (this.backToSettingsPage()) return;
     const before = this.editing();
     const current = this.address();
     this.leaveSettings();
@@ -272,8 +287,12 @@ export class OrderPage {
     );
   }
 
-  /** Deleted from the settings: if the order was going there, it goes to the first one left. */
+  /**
+   * Deleted from the settings: back to the settings page if it opened here, else, if the order was
+   * going there, it goes to the first one left.
+   */
   protected addressRemoved(label: string): void {
+    if (this.backToSettingsPage()) return;
     this.addresses.update((all) => all.filter((a) => !sameLabel(a.label, label)));
     this.leaveSettings();
     const current = this.address();
@@ -338,6 +357,7 @@ export class OrderPage {
   /** Back a step, or off the page from the first one. */
   protected back(): void {
     const step = this.step();
+    if (step === 'address' && this.backToSettingsPage()) return;
     if (step === 'summary') this.go('drop');
     else if (step === 'drop' || step === 'addresses') this.go('restaurant');
     else if (step === 'address' && this.fromSettings() && this.address()) {
