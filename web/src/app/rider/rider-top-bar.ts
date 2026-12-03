@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { AccountMenu } from '../account/account-menu';
-import { Roll } from '../ui';
+import { Roll, Skeleton } from '../ui';
 import { earnedLabel, earningsLine } from './rider-flow';
 import { RiderStore } from './rider-store';
 
@@ -11,7 +11,7 @@ import { RiderStore } from './rider-store';
  */
 @Component({
   selector: 'app-rider-top-bar',
-  imports: [AccountMenu, Roll],
+  imports: [AccountMenu, Roll, Skeleton],
   template: `
     <div class="earnings">
       @if (earned(); as earned) {
@@ -22,7 +22,7 @@ import { RiderStore } from './rider-store';
       @if (store.self()) {
         <span class="amount"><ui-roll [value]="earnings()" /></span>
       } @else {
-        <span class="amount ui-skeleton">₹0 · 0 trips</span>
+        <span class="amount" uiSkeleton>₹0 · 0 trips</span>
       }
     </div>
     <div class="end">

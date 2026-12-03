@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { LucideMessageCircle, LucidePhone } from '@lucide/angular';
-import { Avatar, IconButton } from '../ui';
+import { Avatar, IconButton, Skeleton } from '../ui';
 import { callLink, firstName, messageLink, type OrderDetails } from './tracking-flow';
 
 type Rider = NonNullable<OrderDetails['rider']>;
@@ -12,7 +12,7 @@ type Rider = NonNullable<OrderDetails['rider']>;
  */
 @Component({
   selector: 'app-tracking-rider',
-  imports: [Avatar, IconButton, LucideMessageCircle, LucidePhone],
+  imports: [Avatar, IconButton, Skeleton, LucideMessageCircle, LucidePhone],
   template: `
     @if (rider(); as rider) {
       <ui-avatar [name]="rider.name" aria-hidden="true" />
@@ -37,8 +37,8 @@ type Rider = NonNullable<OrderDetails['rider']>;
     } @else {
       <ui-avatar name="Rider" [loading]="true" />
       <div class="who">
-        <div class="name ui-skeleton">Aman Verma</div>
-        <div class="vehicle ui-skeleton">Honda Activa · DL 3S CK 2041</div>
+        <div class="name" uiSkeleton>Aman Verma</div>
+        <div class="vehicle" uiSkeleton>Honda Activa · DL 3S CK 2041</div>
       </div>
     }
   `,

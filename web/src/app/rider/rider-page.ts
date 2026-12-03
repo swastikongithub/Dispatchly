@@ -21,7 +21,16 @@ import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { tokens } from '../tokens';
 import { callLink } from '../tracking/tracking-flow';
-import { BottomSheet, Button, Chip, IconButton, Loader, Panel, SlideToConfirm } from '../ui';
+import {
+  BottomSheet,
+  Button,
+  Chip,
+  IconButton,
+  Loader,
+  Panel,
+  Skeleton,
+  SlideToConfirm,
+} from '../ui';
 import { dropLine, earnedLabel, itemsOf, navigateLink, paymentOf, readyLabel } from './rider-flow';
 import { RiderChat } from './rider-chat';
 import { RiderMap } from './rider-map';
@@ -64,6 +73,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
     RiderChat,
     RiderMap,
     RiderTopBar,
+    Skeleton,
     SlideToConfirm,
   ],
   providers: [RiderStore],

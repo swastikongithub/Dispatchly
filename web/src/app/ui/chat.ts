@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Button } from './button';
+import { Skeleton } from './skeleton';
 
 export interface ChatLine {
   id: number;
@@ -30,13 +31,13 @@ const MAX_LENGTH = 500;
  */
 @Component({
   selector: 'ui-chat',
-  imports: [Button],
+  imports: [Button, Skeleton],
   template: `
     <ol #log class="log" role="log" tabindex="0" [attr.aria-label]="label()">
       @switch (state()) {
         @case ('loading') {
-          <li class="line"><p class="bubble ui-skeleton">Loading the messages</p></li>
-          <li class="line mine"><p class="bubble ui-skeleton">Loading</p></li>
+          <li class="line"><p class="bubble" uiSkeleton>Loading the messages</p></li>
+          <li class="line mine"><p class="bubble" uiSkeleton>Loading</p></li>
         }
         @case ('failed') {
           <li class="note">

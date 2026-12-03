@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../core/api/api-client';
 import { AuthSession } from '../core/auth/auth-session';
 import { MAX_ADDRESSES, type Address } from '../order/order-flow';
-import { Avatar, Button, Loader } from '../ui';
+import { Avatar, Button, Loader, Skeleton } from '../ui';
 import { AddressList } from './address-list';
 import { PhoneForm, type Profile } from './phone-form';
 
@@ -18,7 +18,7 @@ import { PhoneForm, type Profile } from './phone-form';
  */
 @Component({
   selector: 'app-account-settings',
-  imports: [AddressList, Avatar, Button, Loader, LucideLogOut, PhoneForm],
+  imports: [AddressList, Avatar, Button, Loader, LucideLogOut, PhoneForm, Skeleton],
   template: `
     <div class="who">
       <ui-avatar [name]="name" aria-hidden="true" />
@@ -35,8 +35,8 @@ import { PhoneForm, type Profile } from './phone-form';
             <button type="button" class="retry" (click)="load()">Try again</button>
           </span>
         } @else {
-          <span class="sub ui-skeleton">+91 98765 43210</span>
-          <span class="sub ui-skeleton">name@example.com</span>
+          <span class="sub" uiSkeleton>+91 98765 43210</span>
+          <span class="sub" uiSkeleton>name@example.com</span>
         }
       </span>
     </div>

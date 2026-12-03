@@ -15,6 +15,7 @@ export { RiderCard, type RiderCardData } from './rider-card';
 export { Roll } from './roll';
 export { SearchField } from './search-field';
 export { Segmented, type SegmentOption } from './segmented';
+export { Skeleton } from './skeleton';
 export { SlideToConfirm } from './slide-to-confirm';
 export { Stat } from './stat';
 export { Timeline, type TimelineStep } from './timeline';

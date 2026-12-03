@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { Roll } from './roll';
+import { Skeleton } from './skeleton';
 
 /**
  * ETA block: big display number on the left, arrival time and distance aligned right.
@@ -8,13 +9,13 @@ import { Roll } from './roll';
  */
 @Component({
   selector: 'ui-eta',
-  imports: [Roll],
+  imports: [Roll, Skeleton],
   template: `
     <div class="main">
       @if (variant() === 'hero') {
-        <div class="label" [class.ui-skeleton]="loading()">{{ label() }}</div>
+        <div class="label" [uiSkeleton]="loading()">{{ label() }}</div>
       }
-      <div class="value" [class.ui-skeleton]="loading()">
+      <div class="value" [uiSkeleton]="loading()">
         @if (loading()) {
           00 min
         } @else {
@@ -22,14 +23,14 @@ import { Roll } from './roll';
         }
       </div>
       @if (variant() === 'panel') {
-        <div class="sub" [class.ui-skeleton]="loading()">
+        <div class="sub" [uiSkeleton]="loading()">
           {{ loading() ? 'to the drop' : sub() }}
         </div>
       }
     </div>
     <div class="side">
-      <div class="time" [class.ui-skeleton]="loading()">{{ loading() ? '0:00 PM' : time() }}</div>
-      <div class="distance" [class.ui-skeleton]="loading()">
+      <div class="time" [uiSkeleton]="loading()">{{ loading() ? '0:00 PM' : time() }}</div>
+      <div class="distance" [uiSkeleton]="loading()">
         {{ loading() ? '0.0 km left' : distance() }}
       </div>
     </div>

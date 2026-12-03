@@ -332,6 +332,7 @@
                   "
                   [disabled]="state === 'disabled'"
                   [loading]="state === 'loading'"
+                  [attr.aria-hidden]="state === 'loading' || null"
                 ></li>
               }
             </ul>

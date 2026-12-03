@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { Skeleton } from '../ui';
 
 /**
  * A restaurant in the order page's list, in the order row's style (PLAN.md §5.5): name and
@@ -7,6 +8,7 @@ import { Component, input, output } from '@angular/core';
  */
 @Component({
   selector: 'li[appRestaurantRow]',
+  imports: [Skeleton],
   template: `
     <button
       type="button"
@@ -16,10 +18,10 @@ import { Component, input, output } from '@angular/core';
       (click)="select.emit()"
     >
       <span class="line">
-        <span class="name" [class.ui-skeleton]="loading()">{{ name() }}</span>
-        <span class="distance" [class.ui-skeleton]="loading()">{{ distance() }}</span>
+        <span class="name" [uiSkeleton]="loading()">{{ name() }}</span>
+        <span class="distance" [uiSkeleton]="loading()">{{ distance() }}</span>
       </span>
-      <span class="meta" [class.ui-skeleton]="loading()">
+      <span class="meta" [uiSkeleton]="loading()">
         {{ area() }} · Ready in {{ prepMinutes() }} min
       </span>
     </button>

@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { Roll } from './roll';
+import { Skeleton } from './skeleton';
 
 /**
  * Stat: number + label. `bar` is the dashboard top bar (17/600 over a 12px label);
@@ -7,9 +8,9 @@ import { Roll } from './roll';
  */
 @Component({
   selector: 'ui-stat',
-  imports: [Roll],
+  imports: [Roll, Skeleton],
   template: `
-    <div class="value" [class.ui-skeleton]="loading()">
+    <div class="value" [uiSkeleton]="loading()">
       @if (loading()) {
         000
       } @else {

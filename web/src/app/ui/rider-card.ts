@@ -7,6 +7,7 @@ import { Eta } from './eta';
 import { IconButton } from './icon-button';
 import { Progress } from './progress';
 import { Timeline, TimelineStep } from './timeline';
+import { Skeleton } from './skeleton';
 
 export interface RiderCardData {
   name: string;
@@ -40,6 +41,7 @@ export interface RiderCardData {
     Eta,
     IconButton,
     Progress,
+    Skeleton,
     Timeline,
     LucidePhone,
     LucideArrowLeftRight,
@@ -49,8 +51,8 @@ export interface RiderCardData {
     <div class="head">
       <ui-avatar [name]="rider().name" [loading]="loading()" aria-hidden="true" />
       <div class="who">
-        <div class="name" [class.ui-skeleton]="loading()">{{ rider().name }}</div>
-        <div class="vehicle" [class.ui-skeleton]="loading()" [attr.title]="rider().vehicle">
+        <div class="name" [uiSkeleton]="loading()">{{ rider().name }}</div>
+        <div class="vehicle" [uiSkeleton]="loading()" [attr.title]="rider().vehicle">
           {{ rider().vehicle }}
         </div>
       </div>
@@ -65,12 +67,12 @@ export interface RiderCardData {
     </div>
     <div class="order">
       @if (loading()) {
-        <span class="ui-skeleton chip-placeholder">On the way</span>
+        <span class="chip-placeholder" uiSkeleton>On the way</span>
       } @else {
         <ui-chip [tone]="rider().chipTone" size="md">{{ rider().chipLabel }}</ui-chip>
       }
       @if (rider().orderId !== null) {
-        <span [class.ui-skeleton]="loading()">Order {{ rider().orderId }}</span>
+        <span [uiSkeleton]="loading()">Order {{ rider().orderId }}</span>
       }
     </div>
     @if (rider().orderId !== null) {
@@ -91,8 +93,8 @@ export interface RiderCardData {
       <ui-timeline [steps]="rider().steps" [loading]="loading()" />
     }
     <div class="stats">
-      <span [class.ui-skeleton]="loading()">{{ rider().deliveriesToday }}</span>
-      <span [class.ui-skeleton]="loading()">{{ rider().online }}</span>
+      <span [uiSkeleton]="loading()">{{ rider().deliveriesToday }}</span>
+      <span [uiSkeleton]="loading()">{{ rider().online }}</span>
     </div>
     <div class="actions">
       <button type="button" uiButton="secondary" [loading]="loading()" (click)="call.emit()">

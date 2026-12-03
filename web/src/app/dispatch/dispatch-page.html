@@ -141,6 +141,6 @@
     <span>Reconnecting…</span>
   } @else {
     <strong>Live</strong>
-    <span [class.ui-skeleton]="updatedAgo() === null">updated {{ updatedAgo() ?? 0 }}s ago</span>
+    <span [uiSkeleton]="updatedAgo() === null">updated {{ updatedAgo() ?? 0 }}s ago</span>
   }
 </ng-template>

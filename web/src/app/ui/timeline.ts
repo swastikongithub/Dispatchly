@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { Skeleton } from './skeleton';
 
 export interface TimelineStep {
   title: string;
@@ -11,6 +12,7 @@ export interface TimelineStep {
 /** Order timeline: 10px dots, done = orange, current = orange ring with halo, pending = grey ring. */
 @Component({
   selector: 'ui-timeline',
+  imports: [Skeleton],
   template: `
     <ol>
       @for (step of steps(); track step.title; let last = $last) {
@@ -26,10 +28,10 @@ export interface TimelineStep {
           </span>
           <span class="body" [class.last]="last">
             <span class="head">
-              <span [class.ui-skeleton]="loading()">{{ step.title }}</span>
-              <span class="time" [class.ui-skeleton]="loading()">{{ step.time }}</span>
+              <span [uiSkeleton]="loading()">{{ step.title }}</span>
+              <span class="time" [uiSkeleton]="loading()">{{ step.time }}</span>
             </span>
-            <span class="detail" [class.ui-skeleton]="loading()">{{ step.detail }}</span>
+            <span class="detail" [uiSkeleton]="loading()">{{ step.detail }}</span>
           </span>
         </li>
       }

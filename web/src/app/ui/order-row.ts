@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { LucideArrowRight } from '@lucide/angular';
 import { Chip, ChipTone } from './chip';
+import { Skeleton } from './skeleton';
 
 /**
  * Order queue row: ID + chip / restaurant → area (one line, ellipsis) / rider + ETA.
@@ -8,7 +9,7 @@ import { Chip, ChipTone } from './chip';
  */
 @Component({
   selector: 'li[uiOrderRow]',
-  imports: [Chip, LucideArrowRight],
+  imports: [Chip, Skeleton, LucideArrowRight],
   template: `
     <button
       type="button"
@@ -19,14 +20,14 @@ import { Chip, ChipTone } from './chip';
       (click)="select.emit()"
     >
       <span class="line">
-        <span class="id" [class.ui-skeleton]="loading()">{{ orderId() }}</span>
+        <span class="id" [uiSkeleton]="loading()">{{ orderId() }}</span>
         @if (loading()) {
-          <span class="ui-skeleton chip-placeholder">On the way</span>
+          <span class="chip-placeholder" uiSkeleton>On the way</span>
         } @else {
           <ui-chip [tone]="chipTone()" size="sm">{{ chipLabel() }}</ui-chip>
         }
       </span>
-      <span class="route" [class.ui-skeleton]="loading()" [attr.title]="from() + ' → ' + to()">
+      <span class="route" [uiSkeleton]="loading()" [attr.title]="from() + ' → ' + to()">
         {{ from() }}
         <span class="to"
           ><svg lucideArrowRight class="arrow" aria-hidden="true"></svg
@@ -34,8 +35,8 @@ import { Chip, ChipTone } from './chip';
         >
       </span>
       <span class="line meta">
-        <span [class.ui-skeleton]="loading()">{{ metaStart() }}</span>
-        <span class="end" [attr.data-tone]="metaEndTone()" [class.ui-skeleton]="loading()">{{
+        <span [uiSkeleton]="loading()">{{ metaStart() }}</span>
+        <span class="end" [attr.data-tone]="metaEndTone()" [uiSkeleton]="loading()">{{
           metaEnd()
         }}</span>
       </span>

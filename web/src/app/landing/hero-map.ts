@@ -16,7 +16,7 @@ import { MapView } from '../map/map-view';
 import { addLandingHeroMarkers, landingHeroScale, setMarkerData } from '../map/markers';
 import { tokens } from '../tokens';
 import type { OrderDetails } from '../tracking/tracking-flow';
-import { Roll } from '../ui';
+import { Roll, Skeleton } from '../ui';
 import { ms, prefersReducedMotion } from '../ui/motion';
 import { HeroCard } from './hero-card';
 import { LandingLayout } from './landing-layout';
@@ -63,7 +63,7 @@ const active = (order: OrderDetails | null) =>
  */
 @Component({
   selector: 'app-hero-map',
-  imports: [HeroCard, MapView, Roll],
+  imports: [HeroCard, MapView, Roll, Skeleton],
   template: `
     @if (store.started()) {
       <app-map-view
@@ -85,8 +85,8 @@ const active = (order: OrderDetails | null) =>
         <p class="count"><ui-roll [value]="riders()" /></p>
         <p class="split">{{ split() }}</p>
       } @else {
-        <p class="count"><span class="ui-skeleton">000 riders</span></p>
-        <p class="split"><span class="ui-skeleton">00 free · 00 on a delivery</span></p>
+        <p class="count"><span uiSkeleton>000 riders</span></p>
+        <p class="split"><span uiSkeleton>00 free · 00 on a delivery</span></p>
       }
     </div>
     @if (!layout.compact()) {

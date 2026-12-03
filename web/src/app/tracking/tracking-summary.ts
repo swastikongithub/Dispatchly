@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { LucideChevronRight } from '@lucide/angular';
 import { prefersReducedMotion } from '../ui/motion';
+import { Skeleton } from '../ui';
 import { lineLabel, restaurantLine, summaryLine, type OrderDetails } from './tracking-flow';
 
 /**
@@ -22,7 +23,7 @@ import { lineLabel, restaurantLine, summaryLine, type OrderDetails } from './tra
  */
 @Component({
   selector: 'app-tracking-summary',
-  imports: [LucideChevronRight],
+  imports: [Skeleton, LucideChevronRight],
   template: `
     @if (order(); as order) {
       <button
@@ -56,8 +57,8 @@ import { lineLabel, restaurantLine, summaryLine, type OrderDetails } from './tra
       </div>
     } @else {
       <div class="text" aria-hidden="true">
-        <span class="title ui-skeleton">Saffron &amp; Smoke, Khan Market</span>
-        <span class="sub ui-skeleton">2 items · ₹640 · Paid online</span>
+        <span class="title" uiSkeleton>Saffron &amp; Smoke, Khan Market</span>
+        <span class="sub" uiSkeleton>2 items · ₹640 · Paid online</span>
       </div>
     }
   `,

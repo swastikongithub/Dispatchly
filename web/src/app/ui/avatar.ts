@@ -7,6 +7,7 @@ import { Component, computed, input } from '@angular/core';
   host: {
     '[attr.data-size]': 'size()',
     '[class.ui-skeleton]': 'loading()',
+    '[attr.inert]': "loading() ? '' : null",
   },
   styles: `
     :host {

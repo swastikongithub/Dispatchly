@@ -27,7 +27,16 @@ import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
 import { tokens } from '../tokens';
-import { BottomSheet, Button, Eta, IconButton, Loader, Panel, SegmentedProgress } from '../ui';
+import {
+  BottomSheet,
+  Button,
+  Eta,
+  IconButton,
+  Loader,
+  Panel,
+  SegmentedProgress,
+  Skeleton,
+} from '../ui';
 import {
   announcement,
   distanceAway,
@@ -88,6 +97,7 @@ const afterPickup = (order: OrderDetails) =>
     Panel,
     RouterLink,
     SegmentedProgress,
+    Skeleton,
     TrackingHelp,
     TrackingMap,
     TrackingOutcome,

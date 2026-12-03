@@ -28,6 +28,7 @@ import {
   Loader,
   Panel,
   Segmented,
+  Skeleton,
   type SegmentOption,
 } from '../ui';
 import { mapSheetLayout } from './map-sheet-layout';
@@ -82,6 +83,7 @@ const SKELETON_ROWS = 6;
     RestaurantRow,
     RouterLink,
     Segmented,
+    Skeleton,
   ],
   templateUrl: './order-page.html',
   styleUrls: ['../auth/auth-fields.css', './order-page.css', './order-steps.css'],

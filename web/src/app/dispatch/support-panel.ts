@@ -12,7 +12,7 @@ import {
 import { LucideChevronLeft, LucideX } from '@lucide/angular';
 import { chatKey, type SupportChat, type SupportMessage } from '../core/support/support-thread';
 import { firstName } from '../tracking/tracking-flow';
-import { Button, Chat, Chip, IconButton, Loader, type ChatLine } from '../ui';
+import { Button, Chat, Chip, IconButton, Loader, Skeleton, type ChatLine } from '../ui';
 import { DispatchStore } from './dispatch-store';
 import { clockTime } from './queue';
 import { SupportInbox } from './support-inbox';
@@ -48,7 +48,17 @@ function authorOf(message: SupportMessage, name: string): string {
  */
 @Component({
   selector: 'app-support-panel',
-  imports: [Button, Chat, Chip, IconButton, Loader, LucideChevronLeft, LucideX, NgTemplateOutlet],
+  imports: [
+    Button,
+    Chat,
+    Chip,
+    IconButton,
+    Loader,
+    Skeleton,
+    LucideChevronLeft,
+    LucideX,
+    NgTemplateOutlet,
+  ],
   template: `
     @if (inbox.open(); as thread) {
       <div class="head">
@@ -99,9 +109,9 @@ function authorOf(message: SupportMessage, name: string): string {
               @for (row of skeletonRows; track row) {
                 <li class="row-item">
                   <span class="row">
-                    <span class="line"><span class="ui-skeleton">Customer name</span></span>
-                    <span class="ui-skeleton">#DL-0000 · Restaurant</span>
-                    <span class="ui-skeleton">The latest message</span>
+                    <span class="line"><span uiSkeleton>Customer name</span></span>
+                    <span uiSkeleton>#DL-0000 · Restaurant</span>
+                    <span uiSkeleton>The latest message</span>
                   </span>
                 </li>
               }
