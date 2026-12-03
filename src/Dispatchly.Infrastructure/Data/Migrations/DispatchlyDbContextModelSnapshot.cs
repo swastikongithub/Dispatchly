@@ -132,6 +132,15 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("picked_up_at");
 
+                    b.Property<TimeSpan>("PickupDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("pickup_duration");
+
+                    b.Property<LineString>("PickupRoute")
+                        .IsRequired()
+                        .HasColumnType("geography (linestring, 4326)")
+                        .HasColumnName("pickup_route");
+
                     b.Property<DateTimeOffset>("PromisedBy")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("promised_by");
@@ -160,6 +169,10 @@ namespace Dispatchly.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("geography (linestring, 4326)")
                         .HasColumnName("route");
+
+                    b.Property<TimeSpan>("RouteDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("route_duration");
 
                     b.Property<int>("SearchRadiusMeters")
                         .HasColumnType("integer")
