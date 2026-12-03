@@ -22,7 +22,7 @@ import {
   type OrderSummary,
 } from './queue';
 import { ReassignPopover } from './reassign-popover';
-import { distance, lineLength, lngLat, splitRoute } from './route-geometry';
+import { lineLength, lngLat, splitRoute, viaRestaurant } from './route-geometry';
 
 type OrderDetails = Api['OrderDetails'];
 
@@ -199,7 +199,7 @@ export class SelectedRider {
     if (!at) return lineLength(route);
     const here = lngLat(at);
     if (order.status === 'Assigned') {
-      return distance(here, lngLat(order.restaurantLocation)) + lineLength(route);
+      return lineLength(viaRestaurant(route, order.pickupRoute?.map(lngLat), here));
     }
     return lineLength(splitRoute(route, here)[1]);
   }

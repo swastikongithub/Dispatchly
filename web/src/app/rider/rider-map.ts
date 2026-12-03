@@ -15,7 +15,7 @@ import type {
   MapLibreEvent,
   PaddingOptions,
 } from 'maplibre-gl';
-import { lngLat, splitRoute, type LngLat } from '../dispatch/route-geometry';
+import { lngLat, splitRoute, viaRestaurant, type LngLat } from '../dispatch/route-geometry';
 import { MapView, centralDelhi } from '../map/map-view';
 import {
   addMarkers,
@@ -268,7 +268,9 @@ export class RiderMap {
       task.route.length >= 2
         ? task.route.map(lngLat)
         : [lngLat(task.restaurant.location), lngLat(task.drop.location)];
-    const ahead = beforePickup(task) ? [at, ...route] : splitRoute(route, at)[1];
+    const ahead = beforePickup(task)
+      ? viaRestaurant(route, task.pickupRoute?.map(lngLat), at)
+      : splitRoute(route, at)[1];
     const line: Feature<LineString> = {
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: drawn < 1 ? partOf(ahead, drawn) : ahead },
