@@ -12,6 +12,12 @@ const LOGO_TURN = 0.125;
 /** Long enough for the dot to have gone back up to the top and set off round. */
 const SET_OFF_MS = parseFloat(tokens.motion.duration.base) + 50;
 const setOff = () => new Promise((resolve) => setTimeout(resolve, SET_OFF_MS));
+/** Long enough for the whole way round, the first time an order is shown. */
+const LAP_MS = parseFloat(tokens.motion.duration.progress) + 50;
+const lapDone = () => new Promise((resolve) => setTimeout(resolve, LAP_MS));
+const LAPPED_KEY = 'dispatchly.lapped';
+/** Orders shown here before: the dot doesn't go the whole way round for them again. */
+const shownBefore = (...codes: string[]) => localStorage.setItem(LAPPED_KEY, JSON.stringify(codes));
 
 const session: Session = {
   token: 'account-token',
@@ -51,7 +57,10 @@ describe('OrderProgress', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
 
   /** Follows the customer's orders, which are `orders`, as far as the dot setting off. */
   async function arriving(orders: LiveOrder[]) {
@@ -66,8 +75,9 @@ describe('OrderProgress', () => {
     const pill = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a')!;
     return { fixture, pill };
   }
-  /** Follows them until the dot has set off round. */
+  /** Follows them, shown here before, until the dot has set off round. */
   async function followed(orders: LiveOrder[]) {
+    shownBefore(...orders.map((o) => o.code));
     const shown = await arriving(orders);
     await setOff();
     shown.fixture.detectChanges();
@@ -76,6 +86,7 @@ describe('OrderProgress', () => {
   const shown = async (orders: LiveOrder[]) => (await followed(orders)).pill;
   const turn = (pill: HTMLElement) => Number(pill.style.getPropertyValue('--turn'));
   const progress = (pill: HTMLElement) => Number(pill.style.getPropertyValue('--progress'));
+  const lap = (pill: HTMLElement) => Number(pill.style.getPropertyValue('--lap'));
 
   /** The logo at rest: the dot in its place in the logo, no orange, leading nowhere. */
   function expectAtRest(pill: HTMLAnchorElement, laps = 0) {
@@ -135,7 +146,8 @@ describe('OrderProgress', () => {
     expectAtRest(pill, 1);
   });
 
-  it('with an order, goes back up to the top, then rides round as far as it has come', async () => {
+  it('with an order shown before, goes back up to the top, then rides round as far as it has come', async () => {
+    shownBefore('DL-4823');
     const { fixture, pill } = await arriving([order('DL-4823', 10, 40)]);
 
     expect(pill.dataset['phase']).toBe('start');
@@ -148,6 +160,70 @@ describe('OrderProgress', () => {
     expect(pill.dataset['phase']).toBe('live');
     expect(turn(pill)).toBeCloseTo(0.25, 2);
     expect(progress(pill)).toBeCloseTo(0.25, 2);
+    expect(lap(pill)).toBe(0);
+  });
+
+  it('the first time an order is shown, goes the whole way round once, then as far as it has come', async () => {
+    const { fixture, pill } = await arriving([order('DL-4823', 10, 40)]);
+    expect(pill.dataset['phase']).toBe('start');
+    expect(turn(pill)).toBe(0);
+
+    await setOff();
+    fixture.detectChanges();
+
+    // The whole ring filling behind the dot.
+    expect(pill.dataset['phase']).toBe('lap');
+    expect(turn(pill)).toBe(1);
+    expect(lap(pill)).toBe(1);
+    expect(progress(pill)).toBe(0);
+
+    await lapDone();
+    fixture.detectChanges();
+
+    // On from the top, as far as it has come; the whole ring lets go.
+    expect(pill.dataset['phase']).toBe('live');
+    expect(turn(pill)).toBeCloseTo(1.25, 2);
+    expect(progress(pill)).toBeCloseTo(0.25, 2);
+    expect(lap(pill)).toBe(0);
+    expect(JSON.parse(localStorage.getItem(LAPPED_KEY)!)).toEqual(['DL-4823']);
+  });
+
+  it('goes the whole way round for a new order among ones shown before, and forgets those gone', async () => {
+    shownBefore('DL-4800', 'DL-4823');
+    const { fixture, pill } = await arriving([order('DL-4823', 10, 40), order('DL-4824', 1, 40)]);
+
+    await setOff();
+    fixture.detectChanges();
+
+    expect(pill.dataset['phase']).toBe('lap');
+    expect(JSON.parse(localStorage.getItem(LAPPED_KEY)!)).toEqual(['DL-4823', 'DL-4824']);
+  });
+
+  it('goes on round to rest when the order goes part way round the lap, as on signing out', async () => {
+    const { fixture, pill } = await arriving([order('DL-4823', 10, 40)]);
+    await setOff();
+    fixture.detectChanges();
+    expect(pill.dataset['phase']).toBe('lap');
+
+    fixture.componentRef.setInput('follow', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expectAtRest(pill, 1);
+    // And stays at rest: the lap's end doesn't set it going again.
+    await lapDone();
+    fixture.detectChanges();
+    expectAtRest(pill, 1);
+  });
+
+  it('with reduced motion, goes straight to as far as it has come, even the first time', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
+    const { pill } = await arriving([order('DL-4823', 10, 40)]);
+
+    expect(pill.dataset['phase']).toBe('live');
+    expect(turn(pill)).toBeCloseTo(0.25, 2);
+    expect(lap(pill)).toBe(0);
   });
 
   it('rides the dot as far as the order has come, and leads to tracking it', async () => {
