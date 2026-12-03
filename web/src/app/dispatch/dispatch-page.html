@@ -134,7 +134,8 @@
   </section>
 }
 
-<app-toasts class="toasts" />
+<!-- On small screens, above the sheet and the credit, where the visible map ends. -->
+<app-toasts class="toasts" [style.bottom.px]="sheet() ? padding().bottom : null" />
 
 <ng-template #liveText>
   <span class="dot" aria-hidden="true"></span>
