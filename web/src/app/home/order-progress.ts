@@ -1,20 +1,41 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BEARER, ApiClient } from '../core/api/api-client';
 import { ordersProgress, ordersProgressLabel, type LiveOrder } from '../order/order-flow';
 import { tokens } from '../tokens';
+import { ms, prefersReducedMotion } from '../ui/motion';
 
 /** How often the orders are asked for again: one delivered leaves the mark. */
 const REFRESH_MS = 30_000;
 const TICK_MS = 1_000;
+/** How long the dot takes back up to the top before it sets off round. */
+const SET_OFF_MS = ms(tokens.motion.duration.base);
+
+const { ring, dot } = tokens.brand.mark;
+/** Where the logo's dot sits, as a turn of the ring from the top: up and to the right. */
+const LOGO_TURN = Math.atan2(dot.cx - ring.cx, ring.cy - dot.cy) / (2 * Math.PI);
+
+/** The logo as everywhere else; the dot back at the top, setting off; riding round with an order. */
+type Phase = 'rest' | 'start' | 'live';
 
 /**
  * The home page's logo and progress mark (PLAN.md §5.5): the brand mark and wordmark in a floating
- * pill, always shown. While a signed-in customer's order is coming, its orange dot rides the ring
- * from the top as far as the order has come, the ring orange behind it, and it leads to tracking
- * the order; with more than one, the dot shows their average and it leads to the order page that
- * lists them. With none, it's the logo at rest, the dot at the top, and leads nowhere.
+ * pill, always shown. With no order on the way it's the logo as everywhere else, and leads nowhere.
+ * When a signed-in customer's order is coming, the dot goes back up to the top and rides round the
+ * ring as far as the order has come, the ring filling orange behind it, so it reads as the order's
+ * progress; it leads to tracking the order. With more than one, the dot shows their average and it
+ * leads to the order page that lists them. When none is left, the orange fades and the dot goes
+ * round to its place in the logo again.
  */
 @Component({
   selector: 'app-order-progress',
@@ -28,7 +49,9 @@ const TICK_MS = 1_000;
       [routerLink]="link()"
       [attr.aria-label]="label()"
       [attr.title]="label()"
-      [style.--progress]="progress()"
+      [attr.data-phase]="phase()"
+      [style.--turn]="turn()"
+      [style.--progress]="phase() === 'live' ? progress() : 0"
     >
       <svg class="mark" [attr.viewBox]="viewBox" aria-hidden="true">
         <circle
@@ -125,11 +148,22 @@ const TICK_MS = 1_000;
       transform: rotate(-0.25turn);
       transition: stroke-dasharray var(--duration-progress) var(--ease-standard);
     }
+    /* At rest the orange fades, and only then lets go of the way it had come. */
+    .pill[data-phase='rest'] .come {
+      opacity: 0;
+      transition:
+        opacity var(--duration-base) var(--ease-standard),
+        stroke-dasharray 0s linear var(--duration-base);
+    }
     .dot {
       fill: var(--ui-accent);
       stroke: var(--ui-surface-floating);
-      transform: rotate(calc(var(--progress) * 1turn));
+      transform: rotate(calc(var(--turn) * 1turn));
       transition: transform var(--duration-progress) var(--ease-standard);
+    }
+    /* Back up to the top, quickly, before setting off round. */
+    .pill[data-phase='start'] .dot {
+      transition-duration: var(--duration-base);
     }
     .name {
       font-family: var(--font-display);
@@ -155,8 +189,29 @@ export class OrderProgress {
 
   protected readonly orders = signal<LiveOrder[]>([]);
   private readonly now = signal(Date.now());
+  private readonly underWay = computed(() => this.orders().length > 0);
 
-  protected readonly progress = computed(() => ordersProgress(this.orders(), this.now()));
+  /** How far they've come; with none left, as far as they had, while the dot goes round to rest. */
+  protected readonly progress = linkedSignal<{ orders: LiveOrder[]; now: number }, number>({
+    source: () => ({ orders: this.orders(), now: this.now() }),
+    computation: ({ orders, now }, previous) =>
+      orders.length ? ordersProgress(orders, now) : (previous?.value ?? 0),
+  });
+  protected readonly phase = signal<Phase>('rest');
+  /** Whole turns gone round, so the dot can go on round, forwards, to the logo's place. */
+  private readonly laps = signal(0);
+  /** Where the dot is, as turns of the ring from the top. */
+  protected readonly turn = computed(() => {
+    const laps = this.laps();
+    switch (this.phase()) {
+      case 'rest':
+        return laps + LOGO_TURN;
+      case 'start':
+        return laps;
+      case 'live':
+        return laps + this.progress();
+    }
+  });
   protected readonly label = computed(() =>
     this.orders().length ? ordersProgressLabel(this.orders(), this.progress()) : null,
   );
@@ -167,8 +222,8 @@ export class OrderProgress {
     return orders.length === 1 ? ['/track', orders[0].code] : ['/order'];
   });
 
-  protected readonly ring = tokens.brand.mark.ring;
-  protected readonly dot = tokens.brand.mark.dot;
+  protected readonly ring = ring;
+  protected readonly dot = dot;
   protected readonly viewBox = `0 0 ${tokens.brand.mark.viewBox} ${tokens.brand.mark.viewBox}`;
 
   constructor() {
@@ -184,6 +239,27 @@ export class OrderProgress {
       onCleanup(() => {
         clearInterval(tick);
         clearInterval(refresh);
+      });
+    });
+
+    // An order under way: back up to the top, then round. None left: round to the logo's place.
+    effect((onCleanup) => {
+      const underWay = this.underWay();
+      untracked(() => {
+        const phase = this.phase();
+        if (underWay && phase === 'rest') {
+          if (prefersReducedMotion()) {
+            this.phase.set('live');
+            return;
+          }
+          this.phase.set('start');
+          const setOff = setTimeout(() => this.phase.set('live'), SET_OFF_MS);
+          onCleanup(() => clearTimeout(setOff));
+        } else if (!underWay && phase !== 'rest') {
+          // The nearer way: back, or on round past the top.
+          if (phase === 'live' && this.progress() > LOGO_TURN + 0.5) this.laps.update((n) => n + 1);
+          this.phase.set('rest');
+        }
       });
     });
   }

@@ -4,7 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { authInterceptor, type Session } from '../core/auth/auth-session';
 import type { LiveOrder } from '../order/order-flow';
+import { tokens } from '../tokens';
 import { OrderProgress } from './order-progress';
+
+/** The logo's dot, up and to the right: an eighth of a turn round from the top. */
+const LOGO_TURN = 0.125;
+/** Long enough for the dot to have gone back up to the top and set off round. */
+const SET_OFF_MS = parseFloat(tokens.motion.duration.base) + 50;
+const setOff = () => new Promise((resolve) => setTimeout(resolve, SET_OFF_MS));
 
 const session: Session = {
   token: 'account-token',
@@ -46,8 +53,8 @@ describe('OrderProgress', () => {
 
   afterEach(() => http.verify());
 
-  /** Follows the customer's orders, which are `orders`. */
-  async function followed(orders: LiveOrder[]) {
+  /** Follows the customer's orders, which are `orders`, as far as the dot setting off. */
+  async function arriving(orders: LiveOrder[]) {
     const fixture = TestBed.createComponent(OrderProgress);
     fixture.componentRef.setInput('follow', true);
     fixture.detectChanges();
@@ -59,14 +66,25 @@ describe('OrderProgress', () => {
     const pill = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a')!;
     return { fixture, pill };
   }
+  /** Follows them until the dot has set off round. */
+  async function followed(orders: LiveOrder[]) {
+    const shown = await arriving(orders);
+    await setOff();
+    shown.fixture.detectChanges();
+    return shown;
+  }
   const shown = async (orders: LiveOrder[]) => (await followed(orders)).pill;
+  const turn = (pill: HTMLElement) => Number(pill.style.getPropertyValue('--turn'));
+  const progress = (pill: HTMLElement) => Number(pill.style.getPropertyValue('--progress'));
 
-  /** The logo at rest: the dot at the top, leading nowhere, read as the name. */
-  function expectAtRest(pill: HTMLAnchorElement) {
+  /** The logo at rest: the dot in its place in the logo, no orange, leading nowhere. */
+  function expectAtRest(pill: HTMLAnchorElement, laps = 0) {
+    expect(pill.dataset['phase']).toBe('rest');
+    expect(turn(pill)).toBeCloseTo(laps + LOGO_TURN, 3);
+    expect(progress(pill)).toBe(0);
     expect(pill.hasAttribute('href')).toBe(false);
     expect(pill.hasAttribute('aria-label')).toBe(false);
     expect(pill.hasAttribute('title')).toBe(false);
-    expect(Number(pill.style.getPropertyValue('--progress'))).toBe(0);
     expect(pill.textContent!.trim()).toBe('Dispatchly');
   }
 
@@ -101,7 +119,35 @@ describe('OrderProgress', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    // A quarter of the way round: back to the logo's place.
     expectAtRest(pill);
+  });
+
+  it('goes on round past the top to rest, the nearer way, from most of the way round', async () => {
+    const { fixture, pill } = await followed([order('DL-4823', 36, 40)]);
+    expect(turn(pill)).toBeCloseTo(0.9, 2);
+
+    fixture.componentRef.setInput('follow', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expectAtRest(pill, 1);
+  });
+
+  it('with an order, goes back up to the top, then rides round as far as it has come', async () => {
+    const { fixture, pill } = await arriving([order('DL-4823', 10, 40)]);
+
+    expect(pill.dataset['phase']).toBe('start');
+    expect(turn(pill)).toBe(0);
+    expect(progress(pill)).toBe(0);
+
+    await setOff();
+    fixture.detectChanges();
+
+    expect(pill.dataset['phase']).toBe('live');
+    expect(turn(pill)).toBeCloseTo(0.25, 2);
+    expect(progress(pill)).toBeCloseTo(0.25, 2);
   });
 
   it('rides the dot as far as the order has come, and leads to tracking it', async () => {
@@ -111,7 +157,7 @@ describe('OrderProgress', () => {
     expect(link.getAttribute('aria-label')).toMatch(
       /^Order #DL-4823 · Arriving at .+ · 25% of the way$/,
     );
-    expect(Number(link.style.getPropertyValue('--progress'))).toBeCloseTo(0.25, 2);
+    expect(progress(link)).toBeCloseTo(0.25, 2);
     expect(link.textContent!.trim()).toBe('Dispatchly');
   });
 
@@ -122,6 +168,6 @@ describe('OrderProgress', () => {
     expect(link.getAttribute('aria-label')).toBe(
       '2 orders on the way · 50% of the way, on average',
     );
-    expect(Number(link.style.getPropertyValue('--progress'))).toBeCloseTo(0.5, 2);
+    expect(progress(link)).toBeCloseTo(0.5, 2);
   });
 });
