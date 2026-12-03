@@ -56,8 +56,9 @@
       (click)="toggleSupport()"
     >
       <svg lucideMessageCircle aria-hidden="true"></svg>
+      <!-- The trailing space makes the button read "Support 1", as its name does, not "Support1". -->
       @if (!sheet()) {
-        <span>Support</span>
+        <span>Support </span>
       }
       @if (inbox.waiting(); as waiting) {
         <span class="count">{{ waiting }}</span>

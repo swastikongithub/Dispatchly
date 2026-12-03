@@ -231,7 +231,7 @@ describe('OrderProgress', () => {
 
     expect(link.getAttribute('href')).toBe('/track/DL-4823');
     expect(link.getAttribute('aria-label')).toMatch(
-      /^Order #DL-4823 · Arriving at .+ · 25% of the way$/,
+      /^Dispatchly · Order #DL-4823 · Arriving at .+ · 25% of the way$/,
     );
     expect(progress(link)).toBeCloseTo(0.25, 2);
     expect(link.textContent!.trim()).toBe('Dispatchly');
@@ -242,7 +242,7 @@ describe('OrderProgress', () => {
 
     expect(link.getAttribute('href')).toBe('/order');
     expect(link.getAttribute('aria-label')).toBe(
-      '2 orders on the way · 50% of the way, on average',
+      'Dispatchly · 2 orders on the way · 50% of the way, on average',
     );
     expect(progress(link)).toBeCloseTo(0.5, 2);
   });

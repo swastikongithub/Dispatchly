@@ -1,4 +1,4 @@
-export { Avatar } from './avatar';
+export { Avatar, initials } from './avatar';
 export { BottomSheet, type SheetSnap } from './bottom-sheet';
 export { Button } from './button';
 export { Chat, type ChatLine } from './chat';
