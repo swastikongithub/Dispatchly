@@ -10,7 +10,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { tokens } from './tokens';
-import { Loader } from './ui';
+import { Loader } from './ui/loader';
 
 /** A page that's ready sooner than this never shows the loader, so it doesn't flash. */
 const SHOW_AFTER = parseFloat(tokens.motion.duration.fast);
