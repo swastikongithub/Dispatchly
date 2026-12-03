@@ -1,5 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, convertToParamMap, provideRouter, type UrlTree } from '@angular/router';
@@ -8,6 +10,7 @@ import { ApiClient } from '../api/api-client';
 import {
   AuthSession,
   authInterceptor,
+  backWithin,
   destinationFor,
   signedInAs,
   signedOut,
@@ -151,9 +154,9 @@ describe('AuthSession', () => {
     localStorage.setItem('dispatchly.account', JSON.stringify(session()));
     TestBed.resetTestingModule();
     setup();
-    expect(url(guard())).toBe('/order');
+    expect(url(guard())).toBe('/home');
     expect(url(guard('/track/DL-4823'))).toBe('/track/DL-4823');
-    expect(url(guard('/dispatch'))).toBe('/order');
+    expect(url(guard('/dispatch'))).toBe('/home');
 
     localStorage.clear();
     TestBed.resetTestingModule();
@@ -200,8 +203,60 @@ describe('destinationFor', () => {
     expect(destinationFor('Customer', '/track/DL-4823')).toBe('/track/DL-4823');
     expect(destinationFor('Dispatcher', '/dispatch?order=DL-4810')).toBe('/dispatch?order=DL-4810');
     expect(destinationFor('Rider', '/dispatch')).toBe('/rider');
-    expect(destinationFor('Customer', undefined)).toBe('/order');
+    expect(destinationFor('Customer', '/order?restaurant=7')).toBe('/order?restaurant=7');
+    expect(destinationFor('Customer', undefined)).toBe('/home');
     expect(destinationFor('Dispatcher', '/dispatcher-evil')).toBe('/dispatch');
-    expect(destinationFor('Customer', 'https://example.com/order')).toBe('/order');
+    expect(destinationFor('Customer', 'https://example.com/order')).toBe('/home');
+  });
+});
+
+describe('backWithin', () => {
+  let router: Router;
+  let location: Location;
+
+  async function visit(...urls: string[]): Promise<() => void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', component: Blank },
+          { path: 'home', component: Blank },
+          { path: 'order', component: Blank },
+          { path: 'track/:code', component: Blank },
+        ]),
+        provideLocationMocks(),
+      ],
+    });
+    router = TestBed.inject(Router);
+    location = TestBed.inject(Location);
+    for (const url of urls) await router.navigateByUrl(url);
+    return TestBed.runInInjectionContext(() => backWithin(['/home', '/order']));
+  }
+
+  it('goes back to the page of the app the customer came from', async () => {
+    const back = await visit('/home', '/order?restaurant=7', '/track/DL-4823');
+    const leave = vi.spyOn(location, 'back');
+
+    back();
+
+    expect(leave).toHaveBeenCalled();
+    expect(location.path()).toBe('/order?restaurant=7');
+  });
+
+  it('goes to the home page from the landing page, never back to it', async () => {
+    const back = await visit('/', '/track/DL-4823');
+    const leave = vi.spyOn(location, 'back');
+
+    back();
+
+    expect(leave).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(router.url).toBe('/home'));
+  });
+
+  it('goes to the home page when the link was opened on its own', async () => {
+    const back = await visit('/track/DL-4823');
+
+    back();
+
+    await vi.waitFor(() => expect(router.url).toBe('/home'));
   });
 });

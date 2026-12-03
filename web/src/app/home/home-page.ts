@@ -5,7 +5,7 @@ import { LucideChevronLeft } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { AccountMenu } from '../account/account-menu';
 import { ApiClient } from '../core/api/api-client';
-import { AuthSession, destinationFor, type Role } from '../core/auth/auth-session';
+import { AuthSession, type Role } from '../core/auth/auth-session';
 import { DemoCustomer, provideDemoCustomer } from '../core/auth/demo-customer';
 import { km } from '../dispatch/queue';
 import { mapSheetLayout } from '../order/map-sheet-layout';
@@ -18,10 +18,10 @@ import { OrderProgress } from './order-progress';
 const SKELETON_ROWS = 6;
 
 /** The top bar's way back in for whoever is signed in, as on the landing header. */
-const OWN_PAGE: Record<Role, string> = {
-  Dispatcher: 'Open dashboard',
-  Customer: 'New order',
-  Rider: 'Open rider app',
+const OWN_PAGE: Record<Role, { link: string; label: string }> = {
+  Dispatcher: { link: '/dispatch', label: 'Open dashboard' },
+  Customer: { link: '/order', label: 'New order' },
+  Rider: { link: '/rider', label: 'Open rider app' },
 };
 
 /**
@@ -83,7 +83,7 @@ export class HomePage {
   protected readonly customer = computed(() => this.session.current()?.role === 'Customer');
   protected readonly ownPage = computed(() => {
     const role = this.session.current()?.role;
-    return role ? { link: destinationFor(role, null), label: OWN_PAGE[role] } : null;
+    return role ? OWN_PAGE[role] : null;
   });
   /** Where ordering from the open restaurant starts, after signing in if need be. */
   protected readonly orderLink = computed(() => `/order?restaurant=${this.selectedId()}`);

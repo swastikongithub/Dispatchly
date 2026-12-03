@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import {
   LucideChevronLeft,
   LucideCircleQuestionMark,
@@ -22,7 +22,7 @@ import {
 } from '@lucide/angular';
 import type { PaddingOptions } from 'maplibre-gl';
 import { ApiClient, problemOf } from '../core/api/api-client';
-import { AuthSession } from '../core/auth/auth-session';
+import { AuthSession, backWithin } from '../core/auth/auth-session';
 import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
@@ -110,8 +110,6 @@ export class TrackingPage {
 
   protected readonly store = inject(TrackingStore);
   private readonly session = inject(AuthSession);
-  private readonly router = inject(Router);
-  private readonly location = inject(Location);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   /** The element, not the icon button component it hosts, so focus can come back to it. */
   private readonly helpButton = viewChild.required<string, ElementRef<HTMLElement>>('helpButton', {
@@ -358,12 +356,8 @@ export class TrackingPage {
     });
   }
 
-  /** Back to where the customer came from, or to a new order when they opened the link. */
-  protected back(): void {
-    const opened = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
-    if (opened > 1) this.location.back();
-    else void this.router.navigate(['/order']);
-  }
+  /** Back to the home page or order page the customer came from, else home. */
+  protected readonly back = backWithin(['/home', '/order']);
 
   protected retry(): void {
     void this.store.load(this.displayCode());

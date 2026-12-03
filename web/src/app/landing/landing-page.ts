@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
 import { AccountMenu } from '../account/account-menu';
-import { AuthSession, destinationFor, type Role } from '../core/auth/auth-session';
+import { AuthSession, type Role } from '../core/auth/auth-session';
 import { provideDemoCustomer } from '../core/auth/demo-customer';
 import { TrackingStore } from '../tracking/tracking-store';
 import { Button, Stat, Wordmark } from '../ui';
@@ -28,10 +28,10 @@ import { LandingSpecs } from './landing-specs';
 import { LandingStore } from './landing-store';
 
 /** The header's way back in for whoever is signed in. */
-const OWN_PAGE: Record<Role, string> = {
-  Dispatcher: 'Open dashboard',
-  Customer: 'New order',
-  Rider: 'Open rider app',
+const OWN_PAGE: Record<Role, { link: string; label: string }> = {
+  Dispatcher: { link: '/dispatch', label: 'Open dashboard' },
+  Customer: { link: '/order', label: 'New order' },
+  Rider: { link: '/rider', label: 'Open rider app' },
 };
 
 /**
@@ -68,7 +68,7 @@ export class LandingPage {
   private readonly session = inject(AuthSession);
   protected readonly ownPage = computed(() => {
     const role = this.session.current()?.role;
-    return role ? { link: destinationFor(role, null), label: OWN_PAGE[role] } : null;
+    return role ? OWN_PAGE[role] : null;
   });
 
   /** Until the strip scrolls into view, every digit reads 0, then each rolls up to its value. */

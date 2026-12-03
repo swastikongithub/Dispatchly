@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -18,7 +18,7 @@ import { AddressForm } from '../account/address-form';
 import { AddressList } from '../account/address-list';
 import { isPhone, serverError } from '../auth/auth-form';
 import { ApiClient, problemOf } from '../core/api/api-client';
-import { AuthSession } from '../core/auth/auth-session';
+import { AuthSession, backWithin } from '../core/auth/auth-session';
 import { km } from '../dispatch/queue';
 import { lngLat } from '../dispatch/route-geometry';
 import {
@@ -91,7 +91,8 @@ export class OrderPage {
   private readonly api = inject(ApiClient);
   private readonly session = inject(AuthSession);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
+  /** Off the page: back home, the way the customer came, never to the landing page. */
+  private readonly leave = backWithin(['/home']);
   private readonly topBar = viewChild.required<ElementRef<HTMLElement>>('topBar');
   private readonly sheetRef = viewChild(BottomSheet);
   private readonly addressForm = viewChild(AddressForm);
@@ -343,7 +344,7 @@ export class OrderPage {
       this.leaveSettings();
       this.go('restaurant');
     } else if (step === 'address' && this.address()) this.go('addresses');
-    else this.location.back();
+    else this.leave();
   }
 
   protected async place(): Promise<void> {

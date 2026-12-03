@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
@@ -10,7 +11,7 @@ export type Session = Api['Session'];
 /** The pages each role works in; the first is where they start after signing in. */
 const PAGES: Record<Role, string[]> = {
   Dispatcher: ['/dispatch'],
-  Customer: ['/order', '/track'],
+  Customer: ['/home', '/order', '/track'],
   Rider: ['/rider'],
 };
 
@@ -128,6 +129,22 @@ export function destinationFor(role: Role, next: string | null | undefined): str
   return next && pages.some((page) => path === page || path.startsWith(`${page}/`))
     ? next
     : pages[0]!;
+}
+
+/**
+ * Back on a customer's page: to the page before when it's one of `from` (how the customer got
+ * here), else to the home page, where they start. Back never leaves for the landing page, which
+ * isn't part of the app. Call it in an injection context; it returns what Back does.
+ */
+export function backWithin(from: readonly string[]): () => void {
+  const router = inject(Router);
+  const location = inject(Location);
+  return () => {
+    const before = router.lastSuccessfulNavigation()?.previousNavigation?.finalUrl;
+    const path = before ? router.serializeUrl(before).split(/[?#]/)[0] : null;
+    if (path && from.includes(path)) location.back();
+    else void router.navigateByUrl(PAGES.Customer[0]!);
+  };
 }
 
 /** Lets `role` in; anyone else signs in first, and comes back to the page after. */
