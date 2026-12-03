@@ -61,9 +61,9 @@ const EMPTY: Record<QueueTab, string> = {
         <svg lucideListFilter aria-hidden="true"></svg>
       </button>
     </div>
-    <!-- In the bottom sheet, the peek shows down to the tabs. -->
+    <!-- In the bottom sheet, the peek shows down to the tabs, or to the retry when loading failed. -->
     <ui-segmented
-      uiSheetPeek
+      [attr.uiSheetPeek]="store.failed() ? null : ''"
       class="tabs"
       label="Filter orders"
       [options]="tabs()"
@@ -72,7 +72,7 @@ const EMPTY: Record<QueueTab, string> = {
       (valueChange)="setTab($event)"
     />
     @if (store.failed()) {
-      <p class="notice" role="alert">
+      <p class="notice" role="alert" uiSheetPeek>
         Couldn’t load the orders.
         <button type="button" uiButton="menu" (click)="retry()">Try again</button>
       </p>
