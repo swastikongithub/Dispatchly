@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using Dispatchly.Application;
 using Dispatchly.Application.Abstractions;
 using Dispatchly.Application.Orders;
 using Dispatchly.Application.Riders;
 using Dispatchly.Domain;
 using Dispatchly.Domain.Dispatch;
+using Dispatchly.Domain.Geo;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -17,6 +19,7 @@ namespace Dispatchly.Simulator;
 /// </summary>
 internal sealed class SimulatorWorker(
     IServiceScopeFactory scopes,
+    IRoutePlanner routes,
     SimulatorOptions options,
     DispatchPolicy policy,
     TimeProvider clock,
@@ -24,6 +27,9 @@ internal sealed class SimulatorWorker(
 {
     /// <summary>Restaurants and customers rarely change; look again now and then.</summary>
     private static readonly TimeSpan CityRefresh = TimeSpan.FromMinutes(10);
+
+    /// <summary>The ways free riders asked for this tick, handed to the simulation once the tick's actions are done.</summary>
+    private readonly ConcurrentQueue<(FindWay Request, RoutePlan Way)> _found = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -66,6 +72,10 @@ internal sealed class SimulatorWorker(
                     actions,
                     new ParallelOptions { MaxDegreeOfParallelism = options.Parallelism, CancellationToken = stoppingToken },
                     RunAsync);
+                while (_found.TryDequeue(out var found))
+                {
+                    simulation.WayFound(found.Request, found.Way.Points);
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -98,6 +108,9 @@ internal sealed class SimulatorWorker(
                 case PlaceOrder order:
                     var placed = await services.GetRequiredService<OrderService>().PlaceAsync(order.CustomerId, order.Request, ct);
                     logger.LogDebug("Simulated order {Code} from restaurant {RestaurantId}", placed.Code, placed.Restaurant.Id);
+                    break;
+                case FindWay find:
+                    _found.Enqueue((find, await routes.PlanAsync(find.From, find.To, ct)));
                     break;
             }
         }

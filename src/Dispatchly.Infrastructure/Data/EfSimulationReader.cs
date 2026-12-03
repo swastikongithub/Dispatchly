@@ -37,7 +37,7 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db) : ISimulationRe
                 r.Location,
                 r.Bearing,
                 tasks.TryGetValue(r.Id, out var o)
-                    ? new SimulatedTask(o.Code, o.Status, o.Restaurant.Location, o.DropLocation, o.Route, o.ReadyAt, o.DeliveryCode)
+                    ? new SimulatedTask(o.Code, o.Status, o.Restaurant.Location, o.DropLocation, o.Route, o.PickupRoute, o.ReadyAt, o.DeliveryCode)
                     : null,
                 people.Contains(r.Id))),
         ];

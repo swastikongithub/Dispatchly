@@ -30,11 +30,13 @@ public sealed record SimulatedRider(int Id, RiderStatus Status, GeoPoint Locatio
 /// A rider's active order. The simulator plays the customer at the door too, so it knows the
 /// delivery code.
 /// </summary>
+/// <param name="PickupRoute">The rider's way to the restaurant until pickup; empty without one.</param>
 public sealed record SimulatedTask(
     string Code,
     OrderStatus Status,
     GeoPoint Restaurant,
     GeoPoint Drop,
     IReadOnlyList<GeoPoint> Route,
+    IReadOnlyList<GeoPoint> PickupRoute,
     DateTimeOffset ReadyAt,
     string DeliveryCode);
