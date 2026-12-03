@@ -1,5 +1,8 @@
+/* Wide, the section is pinned inside a spacer as tall as the ride. On a screen taller than the
+   section, the spacer shows under it while it's held, so it takes the section's surface. */
 :host {
   display: block;
+  background: var(--color-light-surface);
 }
 .how {
   background: var(--color-light-surface);
