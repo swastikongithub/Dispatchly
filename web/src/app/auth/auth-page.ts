@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -18,7 +19,14 @@ import {
   LucideShoppingBag,
 } from '@lucide/angular';
 import { problemOf } from '../core/api/api-client';
-import { AuthSession, destinationFor, type Role, type Session } from '../core/auth/auth-session';
+import {
+  AuthSession,
+  backLandsOn,
+  destinationFor,
+  openedFrom,
+  type Role,
+  type Session,
+} from '../core/auth/auth-session';
 import { provideDemoCustomer } from '../core/auth/demo-customer';
 import { LandingLayout } from '../landing/landing-layout';
 import { LandingStore } from '../landing/landing-store';
@@ -68,7 +76,10 @@ export class AuthPage {
   /** ≤ 1280 px the tour's steps go two by two. */
   protected readonly twoUp = signal(false);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly session = inject(AuthSession);
+  /** The page that opened signing in, still the one before it in the history. */
+  private readonly from = openedFrom();
   private readonly googlePopup = new GooglePopup();
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
@@ -125,7 +136,8 @@ export class AuthPage {
   protected switchTo(mode: string): void {
     this.tried.set(false);
     this.error.set(null);
-    void this.router.navigate(['/', mode], { queryParamsHandling: 'preserve' });
+    // One page with two tabs: switching takes its place in the history, so Back leaves the page.
+    void this.router.navigate(['/', mode], { queryParamsHandling: 'preserve', replaceUrl: true });
   }
 
   protected submit(event: Event): void {
@@ -175,18 +187,22 @@ export class AuthPage {
 
   /**
    * Once signed in, back to the page that asked, or to where the role starts. It takes the sign-in
-   * page's place in the history, so Back doesn't return to signing in.
+   * page's place in the history, so Back doesn't return to signing in. When Back from here lands
+   * there anyway (on the page that opened signing in, or from the landing page on the role's own
+   * page), it goes Back instead, so the page isn't in the history twice and the landing page is
+   * gone from it. Busy until the page goes.
    */
   private async finish(what: Busy, signingIn: Promise<Session>): Promise<void> {
     this.busy.set(what);
     try {
       const session = await signingIn;
-      await this.router.navigateByUrl(destinationFor(session.role, this.next()), {
-        replaceUrl: true,
-      });
+      const destination = destinationFor(session.role, this.next());
+      if (destination === backLandsOn(this.from, session.role)) this.location.back();
+      else if (!(await this.router.navigateByUrl(destination, { replaceUrl: true }))) {
+        this.busy.set(null);
+      }
     } catch (error) {
       this.error.set(serverError(problemOf(error)?.code));
-    } finally {
       this.busy.set(null);
     }
   }

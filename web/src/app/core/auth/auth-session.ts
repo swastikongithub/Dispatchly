@@ -102,12 +102,15 @@ export class AuthSession {
     void this.router.navigate(['/signin'], { queryParams: { next: this.router.url } });
   }
 
-  /** Signs out of the account and this tab's demo, and goes to the home page. */
+  /**
+   * Signs out of the account and this tab's demo, and goes to the home page in the place of the
+   * page signed out of: Back doesn't return to a page that's no longer theirs, or to the landing.
+   */
   signOut(): void {
     sessionStorage.removeItem(DEMO_KEY);
     localStorage.removeItem(ACCOUNT_KEY);
     this.current.set(null);
-    void this.router.navigateByUrl('/home');
+    void this.router.navigateByUrl('/home', { replaceUrl: true });
   }
 
   private keep(session: Session): Session {
@@ -132,20 +135,56 @@ export function destinationFor(role: Role, next: string | null | undefined): str
 }
 
 /**
- * Back on a customer's page: to the page before when it's one of `from` (how the customer got
- * here), else to the home page, where they start. Back never leaves for the landing page, which
- * isn't part of the app. Call it in an injection context; it returns what Back does.
+ * Where Back onto `url` lands for someone signed in as `role`: there, unless it's the landing page,
+ * which hands them on to their own page (see `landing`).
+ */
+export function backLandsOn(url: string | null, role: Role): string | null {
+  return url === '/' ? PAGES[role][0]! : url;
+}
+
+/**
+ * Back on a customer's page: to the page before when Back lands on one of `from` (how the customer
+ * got here), else to the home page, where they start. Call it in an injection context; it returns
+ * what Back does.
  */
 export function backWithin(from: readonly string[]): () => void {
   const router = inject(Router);
   const location = inject(Location);
   return () => {
     const before = router.lastSuccessfulNavigation()?.previousNavigation?.finalUrl;
-    const path = before ? router.serializeUrl(before).split(/[?#]/)[0] : null;
-    if (path && from.includes(path)) location.back();
+    const path = before ? router.serializeUrl(before).split(/[?#]/)[0]! : null;
+    const lands = backLandsOn(path, 'Customer');
+    if (lands && from.includes(lands)) location.back();
     else void router.navigateByUrl(PAGES.Customer[0]!);
   };
 }
+
+/**
+ * The page that opened the one being created, by a link or a redirect, while it's still the entry
+ * before in the browser's history: not after Back or Forward, and not when the link took its place.
+ * Call it while the page is being created.
+ */
+export function openedFrom(): string | null {
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const before = navigation?.previousNavigation?.finalUrl;
+  if (!navigation || !before || navigation.trigger !== 'imperative') return null;
+  const { replaceUrl, skipLocationChange } = navigation.extras;
+  return replaceUrl || skipLocationChange ? null : router.serializeUrl(before);
+}
+
+/**
+ * The landing page isn't part of the app: while someone is signed in, Back or Forward onto it goes
+ * to their own page instead, which takes its place in the history. So Back never shows it again.
+ */
+export const landing: CanActivateFn = () => {
+  const router = inject(Router);
+  const auth = inject(AuthSession);
+  const session = auth.current();
+  return session && auth.is(session.role) && router.currentNavigation()?.trigger === 'popstate'
+    ? router.parseUrl(PAGES[session.role][0]!)
+    : true;
+};
 
 /** Lets `role` in; anyone else signs in first, and comes back to the page after. */
 export function signedInAs(role: Role): CanActivateFn {

@@ -4,14 +4,24 @@ import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, convertToParamMap, provideRouter, type UrlTree } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import {
+  Router,
+  convertToParamMap,
+  provideRouter,
+  NavigationEnd,
+  type NavigationExtras,
+  type UrlTree,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { filter, firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 import {
   AuthSession,
   authInterceptor,
   backWithin,
   destinationFor,
+  landing,
+  openedFrom,
   signedInAs,
   signedOut,
   type Session,
@@ -111,11 +121,12 @@ describe('AuthSession', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/signin?next=%2Fdispatch'));
   });
 
-  it('signs out of the account and the tab’s demo, to the home page', async () => {
+  it('signs out of the account and the tab’s demo, to the home page in that page’s place', async () => {
     localStorage.setItem('dispatchly.account', JSON.stringify(session()));
     sessionStorage.setItem('dispatchly.session', JSON.stringify(session({ demo: true })));
     const auth = setup();
     await TestBed.inject(Router).navigateByUrl('/order');
+    const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
 
     auth.signOut();
 
@@ -123,6 +134,7 @@ describe('AuthSession', () => {
     expect(localStorage.getItem('dispatchly.account')).toBeNull();
     expect(sessionStorage.getItem('dispatchly.session')).toBeNull();
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/home'));
+    expect(replace).toHaveBeenCalledWith('/home', '', expect.anything());
   });
 
   it('lets only the role in, and sends anyone else to sign in first', () => {
@@ -242,14 +254,13 @@ describe('backWithin', () => {
     expect(location.path()).toBe('/order?restaurant=7');
   });
 
-  it('goes to the home page from the landing page, never back to it', async () => {
-    const back = await visit('/', '/track/DL-4823');
+  it('goes Back onto the landing page, which hands the customer on to the home page', async () => {
+    const back = await visit('/', '/order');
     const leave = vi.spyOn(location, 'back');
 
     back();
 
-    expect(leave).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(router.url).toBe('/home'));
+    expect(leave).toHaveBeenCalled();
   });
 
   it('goes to the home page when the link was opened on its own', async () => {
@@ -258,5 +269,102 @@ describe('backWithin', () => {
     back();
 
     await vi.waitFor(() => expect(router.url).toBe('/home'));
+  });
+});
+
+describe('openedFrom', () => {
+  @Component({ template: '' })
+  class Opened {
+    readonly from = openedFrom();
+  }
+
+  /** Visits `before`, then opens the page; what it says opened it. */
+  async function open(before: string | null, extras?: NavigationExtras): Promise<string | null> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'signin', component: Opened },
+          { path: '**', component: Blank },
+        ]),
+        provideLocationMocks(),
+      ],
+    });
+    const harness = await RouterTestingHarness.create(before ?? undefined);
+    await TestBed.inject(Router).navigateByUrl('/signin', extras);
+    return (harness.routeDebugElement!.componentInstance as Opened).from;
+  }
+
+  it('is the page whose link opened it', async () => {
+    expect(await open('/home')).toBe('/home');
+    TestBed.resetTestingModule();
+    expect(await open('/order?restaurant=7')).toBe('/order?restaurant=7');
+  });
+
+  it('is nothing when the link took that page’s place', async () => {
+    expect(await open('/', { replaceUrl: true })).toBeNull();
+  });
+
+  it('is nothing when the page was opened on its own', async () => {
+    expect(await open(null)).toBeNull();
+  });
+});
+
+describe('landing', () => {
+  let router: Router;
+
+  /** Opens each of `urls` in turn, the landing page guarded, then presses the browser's Back. */
+  async function back(...urls: string[]): Promise<string> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: '', pathMatch: 'full', canActivate: [landing], component: Blank },
+          { path: '**', component: Blank },
+        ]),
+        provideLocationMocks(),
+      ],
+    });
+    router = TestBed.inject(Router);
+    router.setUpLocationChangeListener();
+    for (const url of urls) await router.navigateByUrl(url);
+    const ended = firstValueFrom(router.events.pipe(filter((e) => e instanceof NavigationEnd)));
+    TestBed.inject(Location).back();
+    await ended;
+    return TestBed.inject(Location).path();
+  }
+
+  beforeEach(() => localStorage.clear());
+
+  it('hands someone signed in on to their own page, in its place in the history', async () => {
+    localStorage.setItem('dispatchly.account', JSON.stringify(session()));
+
+    expect(await back('/', '/order')).toBe('/home');
+    expect(router.url).toBe('/home');
+  });
+
+  it('is there to go back to before signing in', async () => {
+    expect(await back('/', '/signin')).toBe('/');
+    expect(router.url).toBe('/');
+  });
+
+  it('opens from a link when signed in', async () => {
+    localStorage.setItem('dispatchly.account', JSON.stringify(session()));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: '', pathMatch: 'full', canActivate: [landing], component: Blank },
+          { path: '**', component: Blank },
+        ]),
+      ],
+    });
+    const navigator = TestBed.inject(Router);
+
+    await navigator.navigateByUrl('/home');
+    await navigator.navigateByUrl('/');
+
+    expect(navigator.url).toBe('/');
   });
 });
