@@ -5,6 +5,7 @@ using Dispatchly.Infrastructure.Identity;
 using Dispatchly.Infrastructure.Routing;
 using Dispatchly.Infrastructure.Seeding;
 using Dispatchly.Infrastructure.Streets;
+using Dispatchly.Infrastructure.Zones;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -61,12 +62,16 @@ public static class InfrastructureServices
         return services;
     }
 
-    /// <summary>Applies pending migrations and, if asked, seeds an empty database with the demo city.</summary>
+    /// <summary>
+    /// Applies pending migrations, brings the zones up to date and, if asked, seeds an empty
+    /// database with the demo city.
+    /// </summary>
     public static async Task InitializeDatabaseAsync(this IServiceProvider services, bool seed, CancellationToken ct)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DispatchlyDbContext>();
         await db.Database.MigrateAsync(ct);
+        await ZoneData.SyncAsync(db, ct);
         if (seed)
         {
             await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync(ct);

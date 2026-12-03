@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- Central Delhi's named main roads from OpenStreetMap (tools/fetch-delhi-streets.mjs). -->
     <EmbeddedResource Include="Streets\delhi-streets.json" LogicalName="Dispatchly.Infrastructure.Streets.delhi-streets.json" />
+    <!-- The city split along the Yamuna, from OpenStreetMap (tools/build-delhi-zones.mjs). -->
+    <EmbeddedResource Include="Zones\delhi-zones.json" LogicalName="Dispatchly.Infrastructure.Zones.delhi-zones.json" />
   </ItemGroup>
 
   <ItemGroup>

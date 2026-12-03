@@ -4,6 +4,7 @@ using Dispatchly.Domain.Orders;
 using Dispatchly.Domain.Restaurants;
 using Dispatchly.Domain.Riders;
 using Dispatchly.Domain.Support;
+using Dispatchly.Domain.Zones;
 using Dispatchly.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -142,5 +143,19 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             $"(role = '{nameof(Role.Customer)}') = (customer_id IS NOT NULL) AND (role = '{nameof(Role.Rider)}') = (rider_id IS NOT NULL)"));
         builder.HasOne<Customer>().WithOne().HasForeignKey<AppUser>(u => u.CustomerId);
         builder.HasOne<Rider>().WithOne().HasForeignKey<AppUser>(u => u.RiderId);
+    }
+}
+
+internal sealed class ZoneConfiguration : IEntityTypeConfiguration<Zone>
+{
+    public void Configure(EntityTypeBuilder<Zone> builder)
+    {
+        builder.Property(z => z.Name).HasMaxLength(60);
+        builder.HasIndex(z => z.Name).IsUnique();
+        builder.Property(z => z.Boundary)
+            .HasConversion(new RingConverter(), new RouteComparer())
+            .HasColumnType(Geography.Polygon);
+        // The assignment query: which zone the restaurant is in (ST_Covers).
+        builder.HasIndex(z => z.Boundary).HasMethod("gist");
     }
 }

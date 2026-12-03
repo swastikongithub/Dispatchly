@@ -22,6 +22,18 @@ internal sealed class RouteConverter() : ValueConverter<IReadOnlyList<GeoPoint>,
         [.. line.Coordinates.Select(c => new GeoPoint(c.Y, c.X))];
 }
 
+/// <summary>A closed ring of positions ↔ PostGIS geography polygon without holes.</summary>
+internal sealed class RingConverter() : ValueConverter<IReadOnlyList<GeoPoint>, Polygon>(
+    ring => ToPolygon(ring),
+    polygon => FromPolygon(polygon))
+{
+    private static Polygon ToPolygon(IReadOnlyList<GeoPoint> ring) =>
+        new(new LinearRing([.. ring.Select(p => new Coordinate(p.Lng, p.Lat))])) { SRID = 4326 };
+
+    private static IReadOnlyList<GeoPoint> FromPolygon(Polygon polygon) =>
+        [.. polygon.ExteriorRing.Coordinates.Select(c => new GeoPoint(c.Y, c.X))];
+}
+
 internal sealed class RouteComparer() : ValueComparer<IReadOnlyList<GeoPoint>>(
     (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
     route => route.Aggregate(0, (hash, point) => HashCode.Combine(hash, point)),
