@@ -85,6 +85,10 @@ import { Skeleton } from './skeleton';
       line-height: var(--text-eta-hero--line-height);
       margin-top: var(--spacing-4);
     }
+    /* The landing hero card's ETA morphs into this one (PLAN.md §6.1); not the skeleton. */
+    :host([data-variant='hero']:not([aria-busy])) .value {
+      view-transition-name: eta;
+    }
     :host([data-variant='hero']) .side {
       padding-bottom: var(--spacing-4);
     }

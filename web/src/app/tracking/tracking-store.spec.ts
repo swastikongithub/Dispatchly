@@ -128,6 +128,20 @@ describe('TrackingStore', () => {
     expect(store.street()).toBe('Lodhi Road');
   });
 
+  it('shows an order handed over from another page until its own read lands', async () => {
+    const store = setup();
+    store.seed(order({ remainingMeters: 7200, estimatedDeliveryAt: iso(1_400_000) }));
+    expect(store.phase()).toBe('ready');
+    expect(store.remaining()).toBe(7200);
+
+    await loaded(store);
+    expect(store.order()?.estimatedDeliveryAt).toBe(iso(1_500_000));
+    expect(store.remaining()).toBe(7500);
+
+    store.seed(order({ code: 'DL-1111' }));
+    expect(store.order()?.code).toBe('DL-4817');
+  });
+
   it('says an order that isn’t yours or doesn’t exist is not found', async () => {
     const store = setup();
     const loading = store.load('DL-9999');

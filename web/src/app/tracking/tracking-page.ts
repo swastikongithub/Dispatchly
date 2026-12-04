@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   LucideChevronLeft,
   LucideCircleQuestionMark,
@@ -252,6 +252,14 @@ export class TrackingPage {
   });
 
   constructor() {
+    // From the landing's "Track a demo order", the demo customer's order comes along: on screen
+    // from the first frame, then read afresh. Not on Back, where the one in history is old.
+    const navigation = inject(Router).currentNavigation();
+    const handed = navigation?.extras.state?.['order'] as OrderDetails | undefined;
+    if (handed && navigation?.trigger === 'imperative' && this.session.current()?.demo) {
+      this.store.seed(handed);
+    }
+
     const destroyRef = inject(DestroyRef);
     const media = matchMedia(PANEL_LAYOUT);
     const listener = () => this.panel.set(media.matches);

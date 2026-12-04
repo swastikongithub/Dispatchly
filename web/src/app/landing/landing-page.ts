@@ -93,6 +93,17 @@ export class LandingPage {
     const order = this.store.tracking.order();
     return order ? ['/track', order.code] : ['/order'];
   });
+  /**
+   * The order as the hero card has it, with the rider's latest distance and street, for the
+   * tracking page to show from its first frame so the ETA morphs across (PLAN.md §6.1).
+   */
+  protected readonly demoState = computed(() => {
+    const tracking = this.store.tracking;
+    const order = tracking.order();
+    if (!order) return undefined;
+    const rider = order.rider && { ...order.rider, street: tracking.street() };
+    return { order: { ...order, rider, remainingMeters: tracking.remaining() } };
+  });
 
   constructor() {
     const motion = inject(LandingMotion);

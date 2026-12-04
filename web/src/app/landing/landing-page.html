@@ -36,7 +36,7 @@
     </p>
     <div #actions class="actions rise">
       <a uiButton="primary" routerLink="/dispatch">Open live dashboard</a>
-      <a uiButton="outline" [routerLink]="demoLink()">
+      <a uiButton="outline" [routerLink]="demoLink()" [state]="demoState()">
         Track a demo order<svg lucideArrowRight aria-hidden="true"></svg>
       </a>
     </div>

@@ -25,7 +25,7 @@ import { heroSentence } from './landing-flow';
             <span class="value">Delivered</span>
           } @else {
             <span class="label">Arriving in</span>
-            <span class="value"><ui-roll [value]="eta()" /></span>
+            <span class="value minutes"><ui-roll [value]="eta()" /></span>
           }
         </p>
         <ui-segmented-progress
@@ -89,6 +89,10 @@ import { heroSentence } from './landing-flow';
       font-weight: var(--text-card-eta--font-weight);
       letter-spacing: var(--text-card-eta--letter-spacing);
       font-variant-numeric: tabular-nums;
+    }
+    /* "Track a demo order" morphs it into the tracking page's ETA (PLAN.md §6.1, ui/eta.ts). */
+    .minutes {
+      view-transition-name: eta;
     }
     .progress {
       margin-top: var(--spacing-12);
