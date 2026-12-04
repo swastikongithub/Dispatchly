@@ -1,0 +1,70 @@
+# Production (PLAN.md §9), on top of docker-compose.yml: the API (which runs the simulator) and the
+# web app join the database, Redis and OSRM, all restarted if they stop. Settings and secrets come
+# from .env (see .env.example). See README, "Deploy".
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/Dispatchly.Api/Dockerfile
+    environment:
+      ConnectionStrings__Dispatchly: Host=db;Database=${POSTGRES_DB:-dispatchly};Username=${POSTGRES_USER:-dispatchly};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      ConnectionStrings__Redis: redis:6379
+      Routing__OsrmUrl: http://osrm:5000/
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Database__Migrate: "true"
+      Database__Seed: "true"
+      Accounts__Dispatcher__Email: ${DISPATCHER_EMAIL:-}
+      Accounts__Dispatcher__Password: ${DISPATCHER_PASSWORD:-}
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      osrm:
+        condition: service_started
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    build: web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging: *logging
+
+  db:
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    restart: unless-stopped
+    logging: *logging
+
+  osrm:
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  # Caddy's certificates, kept across restarts so Let's Encrypt isn't asked again.
+  caddy-data:
+  caddy-config:
