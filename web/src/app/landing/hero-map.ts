@@ -61,12 +61,21 @@ const active = (order: OrderDetails | null) =>
  * the drop). The camera keeps that order in view, clear of the chips, gliding as it moves and
  * drifting slowly; with no order on the go it shows the design's frame. Over it, the riders chip,
  * the new-order toast and the tracking card. It only draws while on screen.
+ *
+ * MapLibre's start-up is the page's heaviest work, so on the landing the map starts on the
+ * visitor's first move, touch, scroll or key press, over a still of the design's frame
+ * (public/landing/hero-still.webp, `npm run hero-still`) that it fades in on and then glides from
+ * (PLAN.md §6.4). With no still (an unscaled frame), it starts once the page is idle instead, so
+ * the frame never stands empty.
  */
 @Component({
   selector: 'app-hero-map',
   imports: [HeroCard, MapView, Roll, Skeleton],
   template: `
-    @if (store.started()) {
+    @if (scaled()) {
+      <img class="still" src="landing/hero-still.webp" alt="" />
+    }
+    @if (live()) {
       <app-map-view
         class="map"
         [class.ready]="mapReady()"
@@ -129,7 +138,11 @@ export class HeroMap {
     return ping ? [ping] : [];
   });
 
-  /** The map fades in once drawn, over the land colour the frame starts as. */
+  /** Set once the city has started and the visitor has done something (or, with no still, the
+   * page is idle): the map loads from then on. */
+  protected readonly live = signal(false);
+  private readonly interacted = signal(false);
+  /** The map fades in once drawn, over the still (or the land colour) the frame starts as. */
   protected readonly mapReady = signal(false);
   private readonly height = signal(DESIGN_HEIGHT);
   /** The height the city is framed for. */
@@ -144,6 +157,8 @@ export class HeroMap {
   /** Where the camera is, before the drift; null until the first frame. */
   private camera: { center: LngLat; zoom: number } | null = null;
   private lastDraw = 0;
+  /** How much of the drift is in: none at first, so the map starts exactly on the still. */
+  private drift = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -152,10 +167,18 @@ export class HeroMap {
       resize.observe(this.host);
       const seen = new IntersectionObserver(([entry]) => this.onScreen.set(entry!.isIntersecting));
       seen.observe(this.host);
+      const interaction = onFirstInteraction(() => this.interacted.set(true));
       destroyRef.onDestroy(() => {
         resize.disconnect();
         seen.disconnect();
+        interaction();
       });
+    });
+
+    effect((onCleanup) => {
+      if (!this.store.started() || this.live()) return;
+      if (!this.scaled()) return onCleanup(whenIdle(() => this.live.set(true)));
+      if (this.interacted()) this.live.set(true);
     });
 
     // Riders come back in with a fade when they start over (a new snapshot, the loop again).
@@ -164,9 +187,9 @@ export class HeroMap {
       this.restartAt = performance.now();
     });
 
-    // 30 fps while on screen, once the city has started; nothing at all once scrolled past.
+    // 30 fps while on screen, once the map is live; nothing at all once scrolled past.
     effect((onCleanup) => {
-      if (!this.store.started() || !this.onScreen()) return;
+      if (!this.live() || !this.onScreen()) return;
       let last = -Infinity;
       const loop = (now: number) => {
         frame = requestAnimationFrame(loop);
@@ -265,10 +288,15 @@ export class HeroMap {
         target = { center: [lng, lat], zoom: Math.max(fit.zoom, base - ZOOM_OUT) };
       }
     }
-    const k =
-      this.reducedMotion || !this.camera ? 1 : 1 - Math.exp(-(now - this.lastDraw) / FOLLOW_MS);
+    // The first frame is the design's, where the still and the map start; it glides on from there.
+    if (!this.camera) {
+      this.camera = { center: CENTER, zoom: base };
+      this.lastDraw = now;
+    }
+    const k = this.reducedMotion ? 1 : 1 - Math.exp(-(now - this.lastDraw) / FOLLOW_MS);
     this.lastDraw = now;
-    const from = this.camera ?? target;
+    this.drift += (1 - this.drift) * k;
+    const from = this.camera;
     const camera = {
       center: [
         from.center[0] + (target.center[0] - from.center[0]) * k,
@@ -287,8 +315,8 @@ export class HeroMap {
     map.jumpTo({
       zoom: camera.zoom,
       center: [
-        camera.center[0] + Math.cos(angle) * this.reach * perPx,
-        camera.center[1] + Math.sin(angle) * this.reach * perPx * cos,
+        camera.center[0] + Math.cos(angle) * this.reach * this.drift * perPx,
+        camera.center[1] + Math.sin(angle) * this.reach * this.drift * perPx * cos,
       ],
     });
   }
@@ -324,6 +352,29 @@ export class HeroMap {
     const squeeze = Math.min(1, room / (top + bottom));
     return { top: top * squeeze, bottom: bottom * squeeze, left: inset * 2, right: inset * 2 };
   }
+}
+
+/** Runs `then` on the visitor's first move, touch, scroll or key press; returns a cancel. */
+function onFirstInteraction(then: () => void): () => void {
+  const types = ['pointermove', 'pointerdown', 'wheel', 'scroll', 'keydown'];
+  const options = { capture: true, passive: true };
+  const stop = () => types.forEach((type) => removeEventListener(type, once, options));
+  const once = () => {
+    stop();
+    then();
+  };
+  types.forEach((type) => addEventListener(type, once, options));
+  return stop;
+}
+
+/** Runs `then` once the browser has a moment with nothing to do; returns a cancel. */
+function whenIdle(then: () => void): () => void {
+  if (typeof requestIdleCallback !== 'function') {
+    const timer = setTimeout(then);
+    return () => clearTimeout(timer);
+  }
+  const idle = requestIdleCallback(then);
+  return () => cancelIdleCallback(idle);
 }
 
 function line(coordinates: LngLat[]): Feature<LineString> {

@@ -9,6 +9,7 @@
     "test": "ng test",
     "icons": "node scripts/build-icons.mjs",
     "views": "node scripts/capture-views.mjs",
+    "hero-still": "node scripts/capture-hero-still.mjs",
     "record-city": "node scripts/record-city.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "tokens:check": "node scripts/build-tokens.mjs --check",

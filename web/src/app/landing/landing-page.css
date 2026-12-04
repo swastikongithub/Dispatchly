@@ -88,8 +88,6 @@ p {
 }
 .frame {
   margin-top: var(--spacing-64);
-  animation: frame-in var(--duration-headline-reveal) var(--ease-enter) both;
-  animation-delay: calc(var(--duration-headline-stagger) * 6);
 }
 
 /* On load: each line rises and fades in, 60 ms after the one before (PLAN.md §5.1). */
@@ -110,6 +108,11 @@ p {
 }
 .actions {
   animation-delay: calc(var(--duration-headline-stagger) * 5);
+}
+/* Then the frame scales up into place as it fades in. */
+.frame.rise {
+  animation-name: frame-in;
+  animation-delay: calc(var(--duration-headline-stagger) * 6);
 }
 @keyframes rise {
   from {

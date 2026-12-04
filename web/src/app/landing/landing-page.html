@@ -34,13 +34,13 @@
       Dispatchly sends each order to the nearest free rider and follows it to the door, in real
       time.
     </p>
-    <div #actions class="actions rise">
+    <div class="actions rise">
       <a uiButton="primary" routerLink="/dispatch">Open live dashboard</a>
       <a uiButton="outline" [routerLink]="demoLink()" [state]="demoState()">
         Track a demo order<svg lucideArrowRight aria-hidden="true"></svg>
       </a>
     </div>
-    <app-hero-map class="frame" />
+    <app-hero-map #frame class="frame rise" />
   </section>
 
   <section class="numbers" aria-label="Live numbers">
