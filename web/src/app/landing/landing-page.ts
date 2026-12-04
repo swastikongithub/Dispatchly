@@ -111,9 +111,10 @@ export class LandingPage {
     afterNextRender(() => {
       // A finished entrance is dropped: the pitch is then painted at rest, which is when the
       // browser counts it as drawn (its fade runs off the main thread, out of sight of LCP).
-      host.addEventListener('animationend', ({ target }) => {
-        if (target instanceof HTMLElement) target.classList.remove('rise');
-      });
+      // Prerendered, it may be over before the app starts.
+      for (const el of host.querySelectorAll<HTMLElement>('.rise')) {
+        void entered(el).then(() => el.classList.remove('rise'));
+      }
       // The city (its data, then the map) and the scroll scenes start once the pitch has risen
       // in: on a slow phone their work would otherwise hold back the headline.
       void entered(this.actions().nativeElement).then(() => {

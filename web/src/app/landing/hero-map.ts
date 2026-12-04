@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -146,15 +147,15 @@ export class HeroMap {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const resize = new ResizeObserver(() => this.height.set(this.host.clientHeight));
-    resize.observe(this.host);
-    const seen = new IntersectionObserver(([entry]) => this.onScreen.set(entry!.isIntersecting));
-    seen.observe(this.host);
-    let frame = 0;
-    destroyRef.onDestroy(() => {
-      resize.disconnect();
-      seen.disconnect();
-      cancelAnimationFrame(frame);
+    afterNextRender(() => {
+      const resize = new ResizeObserver(() => this.height.set(this.host.clientHeight));
+      resize.observe(this.host);
+      const seen = new IntersectionObserver(([entry]) => this.onScreen.set(entry!.isIntersecting));
+      seen.observe(this.host);
+      destroyRef.onDestroy(() => {
+        resize.disconnect();
+        seen.disconnect();
+      });
     });
 
     // Riders come back in with a fade when they start over (a new snapshot, the loop again).
@@ -163,10 +164,9 @@ export class HeroMap {
       this.restartAt = performance.now();
     });
 
-    // 30 fps while on screen; nothing at all once scrolled past.
-    effect(() => {
-      cancelAnimationFrame(frame);
-      if (!this.onScreen()) return;
+    // 30 fps while on screen, once the city has started; nothing at all once scrolled past.
+    effect((onCleanup) => {
+      if (!this.store.started() || !this.onScreen()) return;
       let last = -Infinity;
       const loop = (now: number) => {
         frame = requestAnimationFrame(loop);
@@ -174,7 +174,8 @@ export class HeroMap {
         last = now;
         this.draw(now);
       };
-      frame = requestAnimationFrame(loop);
+      let frame = requestAnimationFrame(loop);
+      onCleanup(() => cancelAnimationFrame(frame));
     });
 
     // The marker sizes follow the frame: 560 px tall, 420 on small screens.

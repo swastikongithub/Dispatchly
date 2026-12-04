@@ -42,9 +42,11 @@ export class AuthSession {
   private readonly router = inject(Router);
   private pending?: Promise<Session>;
 
-  /** The tab's demo session if it has one, else the account's. */
+  /** The tab's demo session if it has one, else the account's; no one's at build time (SSG). */
   readonly current = signal<Session | null>(
-    stored(sessionStorage, DEMO_KEY) ?? stored(localStorage, ACCOUNT_KEY),
+    typeof sessionStorage === 'undefined'
+      ? null
+      : (stored(sessionStorage, DEMO_KEY) ?? stored(localStorage, ACCOUNT_KEY)),
   );
 
   /** Signed in as `role`, with time left. */

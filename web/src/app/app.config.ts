@@ -1,5 +1,6 @@
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
@@ -14,6 +15,9 @@ import { tokens } from './tokens';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // The prerendered landing (app.routes.server.ts) is taken over as it is, not drawn again; a
+    // click before then is played back once it's live.
+    provideClientHydration(withEventReplay()),
     // Pages crossfade into each other and the wordmark moves across (PLAN.md §6.1). A navigation
     // that stays on one page (sign in ↔ sign up, the order page dropping `?edit=`) changes the page
     // by itself, so the swap is instant (see base.css).
