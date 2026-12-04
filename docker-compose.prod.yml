@@ -16,7 +16,9 @@ services:
       context: .
       dockerfile: src/Dispatchly.Api/Dockerfile
     environment:
-      ConnectionStrings__Dispatchly: Host=db;Database=${POSTGRES_DB:-dispatchly};Username=${POSTGRES_USER:-dispatchly};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      # At most 20 connections: under a burst of orders, requests wait for one instead of filling
+      # Postgres's 100 (each costs it memory, and psql couldn't get in).
+      ConnectionStrings__Dispatchly: Host=db;Database=${POSTGRES_DB:-dispatchly};Username=${POSTGRES_USER:-dispatchly};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable;Maximum Pool Size=20
       ConnectionStrings__Redis: redis:6379
       Routing__OsrmUrl: http://osrm:5000/
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
