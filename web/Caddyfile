@@ -1,0 +1,28 @@
+# The way in (PLAN.md §9): the built web app, and /api, /hubs (SignalR, WebSockets too) and /health
+# passed to the API.
+#
+# SITE_ADDRESS is the public hostname, e.g. 203-0-113-7.sslip.io: Caddy gets its certificate from
+# Let's Encrypt and redirects HTTP to HTTPS. Behind a host that already does HTTPS, use a port (:80).
+# API_ADDRESS is where the API listens.
+{$SITE_ADDRESS::80} {
+	@api path /api/* /hubs/* /health
+	handle @api {
+		reverse_proxy {$API_ADDRESS:api:8080}
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+
+		# Bundles with a content hash in their name never change. Everything else is checked each time.
+		@hashed path_regexp -[A-Za-z0-9_-]{8}\.(js|css|woff2)$
+		@unhashed not path_regexp -[A-Za-z0-9_-]{8}\.(js|css|woff2)$
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		header @unhashed Cache-Control no-cache
+
+		# The landing is prerendered (index.html). Every other route renders in the browser from
+		# index.csr.html (PLAN.md §11.10).
+		try_files {path} {path}/index.html /index.csr.html
+		file_server
+	}
+}
