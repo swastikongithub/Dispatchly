@@ -76,10 +76,16 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
     public static readonly TimeSpan MeanShift = TimeSpan.FromHours(3);
     public static readonly TimeSpan MeanOffShift = TimeSpan.FromMinutes(30);
 
-    /// <summary>Drops go near another restaurant this far from the one cooking, give or take a few hundred metres.</summary>
+    /// <summary>
+    /// Drops go near another restaurant in the same zone this far from the one cooking, give or take a
+    /// few hundred metres.
+    /// </summary>
     public const double MinDropMeters = 800;
     public const double MaxDropMeters = 5_500;
     public const double DropScatterMeters = 600;
+
+    /// <summary>A drop outside its restaurant's zone is drawn again, at most this many times in all.</summary>
+    public const int DropDraws = 10;
     public const double OnlinePaymentShare = 0.8;
 
     /// <summary>Closer than this to a stop is being there.</summary>
@@ -284,21 +290,18 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         {
             return null;
         }
+        // The drop stays in the restaurant's zone. Only that zone's riders are searched for its orders, and
+        // a rider sent across the Yamuna with one would be gone from that side for an hour.
         var others = city.Restaurants
-            .Where(r => r.Id != restaurant.Id && r.Location.DistanceTo(restaurant.Location) is >= MinDropMeters and <= MaxDropMeters)
+            .Where(r => r.Id != restaurant.Id
+                && r.ZoneId == restaurant.ZoneId
+                && r.Location.DistanceTo(restaurant.Location) is >= MinDropMeters and <= MaxDropMeters)
             .ToList();
-        GeoPoint drop;
-        string area;
-        if (others.Count > 0)
+        var zone = city.Zones?.FirstOrDefault(z => z.Id == restaurant.ZoneId);
+        var (drop, area) = DropNear(restaurant, others);
+        for (var draws = 1; zone is not null && !zone.Covers(drop) && draws < DropDraws; draws++)
         {
-            var near = others[_random.Next(others.Count)];
-            drop = near.Location.Move(_random.NextDouble() * 360, _random.NextDouble() * DropScatterMeters);
-            area = near.Area;
-        }
-        else
-        {
-            drop = restaurant.Location.Move(_random.NextDouble() * 360, MinDropMeters + _random.NextDouble() * (MaxDropMeters - MinDropMeters) / 2);
-            area = restaurant.Area;
+            (drop, area) = DropNear(restaurant, others);
         }
         var lines = restaurant.MenuItemIds
             .OrderBy(_ => _random.Next())
@@ -315,6 +318,19 @@ internal sealed class CitySimulation(SimulatorOptions options, TimeSpan cityUtcO
         var payment = _random.NextDouble() < OnlinePaymentShare ? PaymentMethod.Online : PaymentMethod.Cash;
         var customer = customerId ?? city.CustomerIds[_random.Next(city.CustomerIds.Count)];
         return new PlaceOrder(customer, new PlaceOrderRequest(restaurant.Id, lines, new DropRequest(drop.Lat, drop.Lng, address, area, label), payment));
+    }
+
+    /// <summary>Near one of the others, in its area, or with none a ride away from the restaurant, in the restaurant's.</summary>
+    private (GeoPoint Drop, string Area) DropNear(SimulatedRestaurant restaurant, List<SimulatedRestaurant> others)
+    {
+        if (others.Count > 0)
+        {
+            var near = others[_random.Next(others.Count)];
+            return (near.Location.Move(_random.NextDouble() * 360, _random.NextDouble() * DropScatterMeters), near.Area);
+        }
+        return (
+            restaurant.Location.Move(_random.NextDouble() * 360, MinDropMeters + _random.NextDouble() * (MaxDropMeters - MinDropMeters) / 2),
+            restaurant.Area);
     }
 
     private RiderPlan PlanFor(SimulatedRider rider, DateTimeOffset now)

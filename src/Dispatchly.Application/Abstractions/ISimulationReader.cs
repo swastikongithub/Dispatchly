@@ -17,10 +17,34 @@ public interface ISimulationReader
     Task<IReadOnlyList<SimulatedRider>> RidersAsync(CancellationToken ct);
 }
 
-public sealed record SimulationCity(IReadOnlyList<SimulatedRestaurant> Restaurants, IReadOnlyList<int> CustomerIds);
+/// <param name="Zones">The areas riders are dispatched within; null where there are none.</param>
+public sealed record SimulationCity(
+    IReadOnlyList<SimulatedRestaurant> Restaurants,
+    IReadOnlyList<int> CustomerIds,
+    IReadOnlyList<SimulatedZone>? Zones = null);
 
 /// <param name="ZoneId">The zone it's in, whose riders alone are searched for its orders (PLAN.md §3.3); null in none.</param>
 public sealed record SimulatedRestaurant(int Id, string Area, GeoPoint Location, IReadOnlyList<string> MenuItemIds, int? ZoneId = null);
+
+/// <param name="Boundary">The outer ring; its last point is its first.</param>
+public sealed record SimulatedZone(int Id, IReadOnlyList<GeoPoint> Boundary)
+{
+    /// <summary>Whether the point is inside the ring (even–odd, flat over a city's few kilometres).</summary>
+    public bool Covers(GeoPoint point)
+    {
+        var inside = false;
+        for (int i = 0, j = Boundary.Count - 1; i < Boundary.Count; j = i++)
+        {
+            var (a, b) = (Boundary[i], Boundary[j]);
+            if ((a.Lat > point.Lat) != (b.Lat > point.Lat)
+                && point.Lng < a.Lng + (b.Lng - a.Lng) * (point.Lat - a.Lat) / (b.Lat - a.Lat))
+            {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+}
 
 /// <param name="HasAccount">
 /// A rider a dispatcher added is a person: like the demo rider, only they go on and off shift.

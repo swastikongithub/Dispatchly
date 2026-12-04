@@ -32,7 +32,8 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db, ILivePositions 
                     [.. r.Menu.Select(m => m.Id)],
                     zones.TryGetValue(r.Id, out var zone) ? zone : null)),
             ],
-            customers);
+            customers,
+            [.. (await db.Zones.AsNoTracking().OrderBy(z => z.Id).ToListAsync(ct)).Select(z => new SimulatedZone(z.Id, z.Boundary))]);
     }
 
     public async Task<IReadOnlyList<SimulatedRider>> RidersAsync(CancellationToken ct)

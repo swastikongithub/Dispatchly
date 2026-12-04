@@ -69,6 +69,9 @@ public sealed class ZoneTests(PostgisServer postgis)
 
         Assert.Equal("West bank", zones[city.Restaurants.Single(r => r.Id == west.Id).ZoneId!.Value]);
         Assert.Equal("East bank", zones[city.Restaurants.Single(r => r.Id == east.Id).ZoneId!.Value]);
+        // It has the zones' shapes too, and finds each restaurant in the zone PostGIS does.
+        Assert.Equal(zones.Keys.Order(), city.Zones!.Select(z => z.Id));
+        Assert.All(city.Restaurants, r => Assert.Equal(r.ZoneId, city.Zones!.Single(z => z.Covers(r.Location)).Id));
     }
 
     private static Task<string?> ZoneAsync(TestApp app, GeoPoint at) =>
