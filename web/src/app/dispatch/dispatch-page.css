@@ -47,6 +47,8 @@
   color: inherit;
   text-decoration: none;
   border-radius: var(--radius-tab);
+  /* Moves to its place on the next page (base.css). */
+  view-transition-name: wordmark;
 }
 .search {
   flex: 1 1 var(--spacing-search-flex-basis);
@@ -183,6 +185,19 @@ button.live {
   pointer-events: none;
 }
 
+/* Narrower than the design (1440 px), the bar can't hold everything on one row. Rather than
+   wrapping wherever it runs out, which left Support and the account alone under the brand, the
+   stats take the second row and Support and the account stay at the right end of the first.
+   Below 1024 px (.compact, further down) they take the second row too. */
+.overlay:is(.stacked, .compact) .stats {
+  order: 2;
+  flex-basis: 100%;
+  margin-left: 0;
+}
+.overlay.stacked .support-button {
+  margin-left: auto;
+}
+
 /* Below 1024 px: the orders become a bottom sheet over the full-screen map, and the stats open
    from the Live chip (PLAN.md §5.2). The map controls sit under the top bar. */
 .overlay.compact .top-bar {
@@ -198,11 +213,6 @@ button.live {
 }
 .overlay.compact .support-button {
   order: 1;
-}
-.overlay.compact .stats {
-  order: 2;
-  flex-basis: 100%;
-  margin-left: 0;
 }
 /* Phones: the stats in two rows of two, rather than three and one left on a row alone. */
 .overlay.phone .stats {

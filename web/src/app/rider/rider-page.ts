@@ -21,7 +21,16 @@ import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { tokens } from '../tokens';
 import { callLink } from '../tracking/tracking-flow';
-import { BottomSheet, Button, Chip, IconButton, Loader, Panel, SlideToConfirm } from '../ui';
+import {
+  BottomSheet,
+  Button,
+  Chip,
+  IconButton,
+  Loader,
+  Panel,
+  Skeleton,
+  SlideToConfirm,
+} from '../ui';
 import { dropLine, earnedLabel, itemsOf, navigateLink, paymentOf, readyLabel } from './rider-flow';
 import { RiderChat } from './rider-chat';
 import { RiderMap } from './rider-map';
@@ -64,6 +73,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
     RiderChat,
     RiderMap,
     RiderTopBar,
+    Skeleton,
     SlideToConfirm,
   ],
   providers: [RiderStore],
@@ -71,6 +81,7 @@ const NEW_TASK_BUZZ = ms(tokens.motion.duration.base);
   styleUrl: './rider-page.css',
   host: {
     class: 'theme-dark',
+    role: 'main',
     '[style.--top-bar-bottom.px]': 'topBarBottom()',
   },
 })
@@ -223,8 +234,10 @@ export class RiderPage {
     hub.on('task:assigned', onTask);
     hub.on('task:changed', onTask);
     hub.on('riders:batch', (batch: RidersBatch) => this.store.onBatch(batch));
-    // The public group's city numbers: not shown here, handled so SignalR doesn't warn of them.
+    // The public group's city numbers and new orders: not shown here, handled so SignalR doesn't
+    // warn of them.
     hub.on('stats:changed', () => {});
+    hub.on('order:placed', () => {});
     hub.on('support:message', (message: SupportMessage) => this.onSupport(message));
     void this.session.token().then(
       () => hub.start(),

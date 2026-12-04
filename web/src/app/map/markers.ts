@@ -62,7 +62,9 @@ function image(
   const ratio = Math.max(1, Math.round(devicePixelRatio || 1));
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = Math.ceil(size * ratio);
-  const c = canvas.getContext('2d')!;
+  // Drawn on the CPU: the pixels are read straight back for MapLibre, and reading back a
+  // GPU canvas stalls the main thread.
+  const c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.scale(ratio, ratio);
   c.translate(size / 2, size / 2);
   draw(c);
@@ -90,7 +92,7 @@ function pill(
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(w * ratio);
   canvas.height = Math.ceil(height * ratio);
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.scale(ratio, ratio);
   const inset = border ? border.width / 2 : 0;
   c.beginPath();

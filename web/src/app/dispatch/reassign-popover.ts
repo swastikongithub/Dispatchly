@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient, problemOf, type Api } from '../core/api/api-client';
-import { Avatar, Button, Loader } from '../ui';
+import { Avatar, Button, Loader, Skeleton } from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { km } from './queue';
 
@@ -27,20 +27,20 @@ const WIDEST_RADIUS_M = 5_000;
  */
 @Component({
   selector: 'app-reassign-popover',
-  imports: [Avatar, Button, Loader],
+  imports: [Avatar, Button, Loader, Skeleton],
   template: `
     <h3 class="title" [id]="titleId">Reassign order #{{ code() }}?</h3>
     @switch (phase()) {
       @case ('loading') {
         <div class="ui-loading">
           <div class="ui-loading-room" aria-hidden="true">
-            <p class="lead ui-skeleton">It goes to the nearest free rider.</p>
+            <p class="lead" uiSkeleton>It goes to the nearest free rider.</p>
             <ul>
               @for (row of placeholders; track row) {
                 <li>
                   <ui-avatar name="Rider" size="sm" [loading]="true" />
-                  <span class="who ui-skeleton">Rider name</span>
-                  <span class="distance ui-skeleton">0.0 km</span>
+                  <span class="who" uiSkeleton>Rider name</span>
+                  <span class="distance" uiSkeleton>0.0 km</span>
                 </li>
               }
             </ul>

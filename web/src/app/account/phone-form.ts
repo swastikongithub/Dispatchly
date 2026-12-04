@@ -11,7 +11,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { isPhone, serverError } from '../auth/auth-form';
 import { ApiClient, problemOf, type Api } from '../core/api/api-client';
-import { Button } from '../ui';
+import { Button, Skeleton } from '../ui';
 
 export type Profile = Api['Profile'];
 
@@ -22,11 +22,11 @@ export type Profile = Api['Profile'];
  */
 @Component({
   selector: 'app-phone-form',
-  imports: [Button],
+  imports: [Button, Skeleton],
   template: `
     <form class="themed" novalidate (submit)="save($event)">
       <label [for]="fieldId()">Phone number</label>
-      <div class="control" [class.ui-skeleton]="current() === undefined">
+      <div class="control" [uiSkeleton]="current() === undefined">
         <input
           #phoneField
           type="tel"

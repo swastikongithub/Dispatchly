@@ -88,7 +88,7 @@
     <header class="head" uiSheetPeek>
       <h1 class="title">
         Restaurants near
-        <span [class.ui-skeleton]="!address()">{{ address()?.area ?? 'Lajpat Nagar II' }}</span>
+        <span [uiSkeleton]="!address()">{{ address()?.area ?? 'Lajpat Nagar II' }}</span>
       </h1>
       <p class="sub">Open one to see its menu.</p>
     </header>

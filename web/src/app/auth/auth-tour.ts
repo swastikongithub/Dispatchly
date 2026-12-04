@@ -58,7 +58,13 @@ const STEPS: Step[] = [
   imports: [HeroMap],
   templateUrl: './auth-tour.html',
   styleUrl: './auth-tour.css',
-  host: { '[class.held]': 'held()', '[class.two-up]': 'twoUp()', '[class.band]': 'band()' },
+  host: {
+    role: 'complementary',
+    'aria-label': 'Inside Dispatchly',
+    '[class.held]': 'held()',
+    '[class.two-up]': 'twoUp()',
+    '[class.band]': 'band()',
+  },
 })
 export class AuthTour {
   /** ≤ 768 px: a band across the top of the page, the live map alone without its frame. */

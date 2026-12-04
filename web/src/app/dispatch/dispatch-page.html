@@ -6,8 +6,8 @@
   [style.--credit-bottom.px]="creditBottom()"
 />
 
-<div class="overlay" [class.compact]="sheet()" [class.phone]="phone()">
-  <header #topBar class="top-bar ui-panel">
+<div class="overlay" [class.compact]="sheet()" [class.stacked]="stacked() && !sheet()" [class.phone]="phone()">
+  <div #topBar class="top-bar ui-panel">
     <a class="brand" href="/" aria-label="Dispatchly"><ui-wordmark [markOnly]="narrow()" /></a>
     <button type="button" uiButton="menu" class="city" (click)="map().goHome()">
       Central Delhi<svg lucideChevronDown aria-hidden="true"></svg>
@@ -56,8 +56,9 @@
       (click)="toggleSupport()"
     >
       <svg lucideMessageCircle aria-hidden="true"></svg>
+      <!-- The trailing space makes the button read "Support 1", as its name does, not "Support1". -->
       @if (!sheet()) {
-        <span>Support</span>
+        <span>Support </span>
       }
       @if (inbox.waiting(); as waiting) {
         <span class="count">{{ waiting }}</span>
@@ -69,7 +70,7 @@
       [style.--panel-top.px]="panelTop()"
       (addRider)="openAddRider()"
     />
-  </header>
+  </div>
 
   @if (!sheet()) {
     <div class="middle">
@@ -117,12 +118,13 @@
 </div>
 
 @if (sheet()) {
+  <!-- The orders panel is a region named Orders itself, so the sheet is named only for a rider. -->
   <section
     uiBottomSheet
     class="sheet"
     [style.--panel-top.px]="panelTop()"
     [(snap)]="sheetSnap"
-    [attr.aria-label]="hasSelection() ? 'Selected rider' : 'Orders'"
+    [attr.aria-label]="hasSelection() ? 'Selected rider' : null"
   >
     @if (hasSelection()) {
       <app-selected-rider class="sheet-content" placement="inline" (closed)="close()" />
@@ -132,7 +134,8 @@
   </section>
 }
 
-<app-toasts class="toasts" />
+<!-- On small screens, above the sheet and the credit, where the visible map ends. -->
+<app-toasts class="toasts" [style.bottom.px]="sheet() ? padding().bottom : null" />
 
 <ng-template #liveText>
   <span class="dot" aria-hidden="true"></span>
@@ -140,6 +143,6 @@
     <span>Reconnecting…</span>
   } @else {
     <strong>Live</strong>
-    <span [class.ui-skeleton]="updatedAgo() === null">updated {{ updatedAgo() ?? 0 }}s ago</span>
+    <span [uiSkeleton]="updatedAgo() === null">updated {{ updatedAgo() ?? 0 }}s ago</span>
   }
 </ng-template>

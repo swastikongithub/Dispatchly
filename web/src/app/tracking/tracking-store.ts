@@ -54,6 +54,16 @@ export class TrackingStore {
     this.buffer ??= [];
   }
 
+  /**
+   * An order another page already holds, shown until the first read lands: from the landing's
+   * hero card, so the ETA is on screen from the first frame and can morph (PLAN.md §6.1).
+   */
+  seed(order: OrderDetails): void {
+    if (this.phase() !== 'loading') return;
+    this.show(order);
+    this.phase.set('ready');
+  }
+
   /** `GET /orders/{code}`, then the messages that came in meanwhile. */
   async load(code: string): Promise<void> {
     this.holdMessages();

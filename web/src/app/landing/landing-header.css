@@ -11,6 +11,8 @@
   display: flex;
   text-decoration: none;
   color: var(--color-dark-text-primary-landing);
+  /* Moves to its place on the next page (base.css). */
+  view-transition-name: wordmark;
 }
 .nav {
   display: flex;
@@ -18,14 +20,19 @@
   margin-left: auto;
   font-size: var(--text-ui);
 }
-/* Phones (§5.5): the links take their own row under the brand, and scroll sideways. */
-:host(.compact) .nav {
-  order: 1;
-  flex: 1 0 100%;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: var(--spacing-4) var(--gutter);
-  overflow-x: auto;
-  scrollbar-width: none;
+/*
+ * Phones (§5.5): the links take their own row under the brand, and scroll sideways. ≤ 768 px:
+ * tokens.layout.breakpoints.landingCompact (media queries can't read custom properties).
+ */
+@media (max-width: 768px) {
+  .nav {
+    order: 1;
+    flex: 1 0 100%;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: var(--spacing-4) var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 /*
  * Where the design's Open dashboard was (§5.5): the app now takes an account. As far from the
@@ -44,6 +51,8 @@
   text-decoration: none;
   white-space: nowrap;
 }
-:host(.compact) .account {
-  margin-left: auto;
+@media (max-width: 768px) {
+  .account {
+    margin-left: auto;
+  }
 }

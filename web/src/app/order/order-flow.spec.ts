@@ -85,7 +85,7 @@ describe('wording', () => {
       status: 'Assigned',
       estimatedDeliveryAt: '2026-12-02T15:12:00Z',
     } as Parameters<typeof liveOrderLine>[0];
-    expect(liveOrderLine(order)).toBe('Order #DL-4823 · Arriving at 8:42 PM');
+    expect(liveOrderLine(order)).toBe('Order #DL-4823 · Arriving at 8:42\u00a0PM');
     expect(liveOrderLine({ ...order, status: 'Searching' })).toBe(
       'Order #DL-4823 · Finding the nearest rider…',
     );
@@ -104,7 +104,7 @@ describe('wording', () => {
     expect(ordersProgress([halfway, justPlaced], now)).toBe(0.25);
     expect(ordersProgress([late], now)).toBe(1);
     expect(ordersProgressLabel([halfway], 0.5)).toBe(
-      'Order #DL-4823 · Arriving at 8:50 PM · 50% of the way',
+      'Order #DL-4823 · Arriving at 8:50\u00a0PM · 50% of the way',
     );
     expect(ordersProgressLabel([halfway, justPlaced], 0.25)).toBe(
       '2 orders on the way · 25% of the way, on average',

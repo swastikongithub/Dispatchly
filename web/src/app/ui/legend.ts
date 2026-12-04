@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { Roll } from './roll';
+import { Skeleton } from './skeleton';
 
 export interface LegendItem {
   kind: 'available' | 'on-delivery' | 'late' | 'restaurant';
@@ -10,13 +11,13 @@ export interface LegendItem {
 /** Map legend: coloured dots with counts, in a 14px-radius panel. */
 @Component({
   selector: 'ui-legend',
-  imports: [Roll],
+  imports: [Roll, Skeleton],
   template: `
     <ul>
       @for (item of items(); track item.kind) {
         <li>
           <span class="dot" [attr.data-kind]="item.kind" aria-hidden="true"></span>
-          <span [class.ui-skeleton]="loading()">
+          <span [uiSkeleton]="loading()">
             {{ item.label }}
             @if (item.count !== undefined) {
               <ui-roll [value]="item.count" />

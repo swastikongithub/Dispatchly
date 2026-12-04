@@ -65,4 +65,9 @@ export const routes: Routes = [
     title: 'Dispatchly',
     loadComponent: () => import('./landing/landing-page').then((m) => m.LandingPage),
   },
+  {
+    path: '**',
+    title: 'Page not found · Dispatchly',
+    loadComponent: () => import('./not-found/not-found-page').then((m) => m.NotFoundPage),
+  },
 ];

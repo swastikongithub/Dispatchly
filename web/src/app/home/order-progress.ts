@@ -65,7 +65,7 @@ type Phase = 'rest' | 'start' | 'lap' | 'live';
       class="pill"
       [class.mark-only]="markOnly()"
       [routerLink]="link()"
-      [attr.aria-label]="label()"
+      [attr.aria-label]="name()"
       [attr.title]="label()"
       [attr.data-phase]="phase()"
       [style.--turn]="turn()"
@@ -266,6 +266,11 @@ export class OrderProgress {
   protected readonly label = computed(() =>
     this.orders().length ? ordersProgressLabel(this.orders(), this.progress()) : null,
   );
+  /** Starts with the wordmark the pill shows, so saying it works with voice control (WCAG 2.5.3). */
+  protected readonly name = computed(() => {
+    const label = this.label();
+    return label ? `Dispatchly · ${label}` : null;
+  });
   /** Tracking the order, or the order page listing them; the logo at rest leads nowhere. */
   protected readonly link = computed(() => {
     const orders = this.orders();

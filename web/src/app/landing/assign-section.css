@@ -188,10 +188,15 @@ strong {
 .muted {
   color: var(--color-light-text-secondary);
 }
-/* On a phone the details take their own line, rather than breaking mid-phrase. */
-:host(.compact) .muted {
-  display: block;
-}
-:host(.compact) .sep {
-  display: none;
+/*
+ * On a phone the details take their own line, rather than breaking mid-phrase. ≤ 768 px:
+ * tokens.layout.breakpoints.landingCompact (media queries can't read custom properties).
+ */
+@media (max-width: 768px) {
+  .muted {
+    display: block;
+  }
+  .sep {
+    display: none;
+  }
 }

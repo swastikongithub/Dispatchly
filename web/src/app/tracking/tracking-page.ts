@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   LucideChevronLeft,
   LucideCircleQuestionMark,
@@ -27,7 +27,16 @@ import { LiveHub } from '../core/live/live-hub';
 import { SupportThread, type SupportMessage } from '../core/support/support-thread';
 import { clockTime, etaMinutes } from '../dispatch/queue';
 import { tokens } from '../tokens';
-import { BottomSheet, Button, Eta, IconButton, Loader, Panel, SegmentedProgress } from '../ui';
+import {
+  BottomSheet,
+  Button,
+  Eta,
+  IconButton,
+  Loader,
+  Panel,
+  SegmentedProgress,
+  Skeleton,
+} from '../ui';
 import {
   announcement,
   distanceAway,
@@ -88,6 +97,7 @@ const afterPickup = (order: OrderDetails) =>
     Panel,
     RouterLink,
     SegmentedProgress,
+    Skeleton,
     TrackingHelp,
     TrackingMap,
     TrackingOutcome,
@@ -99,6 +109,7 @@ const afterPickup = (order: OrderDetails) =>
   styleUrl: './tracking-page.css',
   host: {
     class: 'theme-light',
+    role: 'main',
     '(document:keydown.escape)': 'closeHelp(true)',
     '(document:pointerdown)': 'pointerDown($event)',
     '[style.--top-bar-bottom.px]': 'padding().top',
@@ -241,6 +252,14 @@ export class TrackingPage {
   });
 
   constructor() {
+    // From the landing's "Track a demo order", the demo customer's order comes along: on screen
+    // from the first frame, then read afresh. Not on Back, where the one in history is old.
+    const navigation = inject(Router).currentNavigation();
+    const handed = navigation?.extras.state?.['order'] as OrderDetails | undefined;
+    if (handed && navigation?.trigger === 'imperative' && this.session.current()?.demo) {
+      this.store.seed(handed);
+    }
+
     const destroyRef = inject(DestroyRef);
     const media = matchMedia(PANEL_LAYOUT);
     const listener = () => this.panel.set(media.matches);

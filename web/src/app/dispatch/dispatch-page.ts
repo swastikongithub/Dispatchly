@@ -23,6 +23,7 @@ import {
   Button,
   Legend,
   MapControls,
+  Skeleton,
   Stat,
   Wordmark,
   type LegendItem,
@@ -47,6 +48,8 @@ const FULL_LAYOUT = `(min-width: ${tokens.layout.breakpoints.dashboardFull})`;
 const SHEET_LAYOUT = `(max-width: ${px(tokens.layout.breakpoints.dashboardDrawer) - 1}px)`;
 /** Narrower than the phone design (390 px): the top bar shows the mark without the name. */
 const NARROW_LAYOUT = `(max-width: ${px(tokens.layout.phoneDesignSize) - 1}px)`;
+/** Narrower than the dashboard design (1440 px): the top bar no longer fits on one row. */
+const STACKED_BAR = `(max-width: ${px(tokens.layout.dashboardDesignSize) - 1}px)`;
 /** Phones: too narrow for the four stats in a row. */
 const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
 
@@ -70,6 +73,7 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
     OrdersPanel,
     SearchPalette,
     SelectedRider,
+    Skeleton,
     Stat,
     SupportPanel,
     Toasts,
@@ -80,6 +84,7 @@ const PHONE_LAYOUT = `(max-width: ${tokens.layout.breakpoints.phoneMax})`;
   styleUrl: './dispatch-page.css',
   host: {
     class: 'theme-dark',
+    role: 'main',
     '(document:keydown)': 'onKey($event)',
     '(document:pointerdown)': 'pointerDown($event)',
   },
@@ -129,6 +134,7 @@ export class DispatchPage {
   protected readonly sheet = signal(matchMedia(SHEET_LAYOUT).matches);
   protected readonly wide = signal(matchMedia(FULL_LAYOUT).matches);
   protected readonly narrow = signal(matchMedia(NARROW_LAYOUT).matches);
+  protected readonly stacked = signal(matchMedia(STACKED_BAR).matches);
   protected readonly phone = signal(matchMedia(PHONE_LAYOUT).matches);
   protected readonly sheetSnap = signal<SheetSnap>('peek');
   /** Small screens: the stats open from the Live chip. */
@@ -232,6 +238,7 @@ export class DispatchPage {
       [SHEET_LAYOUT, this.sheet],
       [FULL_LAYOUT, this.wide],
       [NARROW_LAYOUT, this.narrow],
+      [STACKED_BAR, this.stacked],
       [PHONE_LAYOUT, this.phone],
     ] as const) {
       const media = matchMedia(query);

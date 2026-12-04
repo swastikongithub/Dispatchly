@@ -383,8 +383,8 @@ Each screen = its design + the behaviour below. Sample values in the designs (na
 | Demo role picker (modal on the landing page) | Panel, three large buttons with an icon, title and one-line description |
 | Order placement `/order` (customer) | Light map + bottom sheet. Restaurant list rows (order-row style), drop-pin step, summary + primary "Place order" button |
 | Tracking: delivered and cancelled states | Same sheet, ETA block replaced with a check plus a summary |
-| Analytics `/dispatch/analytics` | Dark panels, 3–4 charts (delivery time distribution, orders per hour, rider utilisation) in token colours, no chart junk |
-| 404 / error page | Landing typography: "This page took a wrong turn." + a button home |
+| Analytics `/dispatch/analytics` (deferred 2026-12-04 to a later phase) | Dark panels, 3–4 charts (delivery time distribution, orders per hour, rider utilisation) in token colours, no chart junk |
+| 404 / error page (approved 2026-12-04) | Landing typography: "This page took a wrong turn." + a button home |
 | Rider drop step | Same as the pickup sheet with different fields (§5.4) |
 | Account menu (approved 2026-12-02) | The avatar in each top bar opens a small panel: name and role, a customer's phone number, a dispatcher's Add rider, Sign out. On the dashboard it opens where Support does |
 | Add rider (dispatcher, approved 2026-12-02) | A dark panel where Support opens: name, email, phone, vehicle and plate side by side, a password; then "{name} can sign in now." with Add another and Done |
@@ -564,6 +564,11 @@ These come from reviewing the approved mockups. Fix them as described. Nothing e
    - **Contract:** `OrderSummary`, `OrderDetails` and the rider's task carry an optional `pickupRoute`. `order:changed` is also sent when a rider more than 150 m off their way gets a new one. `remainingMeters` is the distance along the roads.
    - **Zones:** two, the west bank and the east bank of the Yamuna, from OpenStreetMap's river (`tools/build-delhi-zones.mjs`). Only riders in the restaurant's zone are searched. They have no UI.
    - **Tests:** Redis runs in a throwaway container (`Testcontainers.Redis`), as PostGIS does.
+10. **Approved during W10 (2026-12-04), for the polish pass (§6.4):**
+   - **Prerendered landing:** the landing is prerendered at build time (`@angular/ssr`, `@angular/platform-server`). Every other address is served `index.csr.html`, so the host must fall back to it.
+   - **Hero map:** the live map starts on the visitor's first move, touch, scroll or key press, over a still of the design's frame (`npm run hero-still`), and glides on from it. A map with no still (the sign-in tour's) starts once the page is idle.
+   - **ETA morph:** "Track a demo order" hands the order to the tracking page, so the hero card's ETA morphs into the tracking page's (§6.1).
+   - **Analytics** (§5.5) is deferred to a later phase.
 
 ---
 

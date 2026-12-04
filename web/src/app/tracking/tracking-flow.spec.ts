@@ -199,16 +199,16 @@ describe('the status sentence', () => {
     expect(sentenceOf(heading, 6600, 'Lodhi Road')).toBe('Aman is heading to Saffron & Smoke');
     expect(sentenceOf(atRestaurant, 6900, null)).toBe('Aman is at Saffron & Smoke');
     expect(sentenceOf(hero, 3100, 'Mathura Road')).toBe(
-      'Aman picked up your order at 7:51 PM and is riding down Mathura Road.',
+      'Aman picked up your order at 7:51\u00a0PM and is riding down Mathura Road.',
     );
     expect(sentenceOf(hero, 400, 'Mathura Road')).toBe('Aman is around the corner');
-    expect(sentenceOf(delivered, null, null)).toBe('Delivered at 8:04 PM');
+    expect(sentenceOf(delivered, null, null)).toBe('Delivered at 8:04\u00a0PM');
     expect(sentenceOf(cancelled, null, null)).toBe('Your order was cancelled.');
   });
 
   it('says the rider is on the way when no street is near them', () => {
     expect(sentenceOf(pickedUp, 6900, null)).toBe(
-      'Aman picked up your order at 7:51 PM and is on the way.',
+      'Aman picked up your order at 7:51\u00a0PM and is on the way.',
     );
   });
 

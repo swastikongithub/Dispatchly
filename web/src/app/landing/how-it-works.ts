@@ -10,7 +10,6 @@ import { LucideArrowRight } from '@lucide/angular';
 import { tokens } from '../tokens';
 import { STEPS } from '../tracking/tracking-flow';
 import { SegmentedProgress } from '../ui';
-import { LandingLayout } from './landing-layout';
 import { LandingMotion, REVEAL_S, SCRUB_S, STAGGER_S } from './landing-motion';
 import { RideScene } from './ride-scene';
 
@@ -103,10 +102,8 @@ const RIDE_SCREENS = 1.4;
     </section>
   `,
   styleUrls: ['./section-head.css', './how-it-works.css'],
-  host: { '[class.compact]': 'layout.compact()' },
 })
 export class HowItWorks {
-  protected readonly layout = inject(LandingLayout);
   protected readonly stroke = tokens.icon.strokeEmphasis;
   protected readonly progressSteps = STEPS;
 

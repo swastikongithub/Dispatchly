@@ -119,7 +119,7 @@ describe('queue', () => {
   });
 
   it('formats times, distances and counts', () => {
-    expect(clockTime('2026-11-27T14:35:00Z')).toBe('8:05 PM');
+    expect(clockTime('2026-11-27T14:35:00Z')).toBe('8:05\u00a0PM');
     expect(etaMinutes('2026-11-27T14:26:00Z', now)).toBe(1);
     expect(km(620)).toBe('0.6 km');
     expect(km(3_140)).toBe('3.1 km');

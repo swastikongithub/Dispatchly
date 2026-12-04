@@ -294,6 +294,38 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void Free_riders_keep_to_their_home_zone_as_many_to_a_zone_as_it_has_restaurants()
+    {
+        // Three restaurants on one side of a river and one 4 km away on the other; everyone starts on the first side.
+        SimulatedRestaurant[] restaurants =
+        [
+            Restaurant(1, "West 1", KhanMarket) with { ZoneId = 1 },
+            Restaurant(2, "West 2", KhanMarket.Move(0, 1_000)) with { ZoneId = 1 },
+            Restaurant(3, "West 3", KhanMarket.Move(180, 1_000)) with { ZoneId = 1 },
+            Restaurant(4, "East", KhanMarket.Move(90, 4_000)) with { ZoneId = 2 },
+        ];
+        var east = restaurants[3].Location;
+        var riders = Enumerable.Range(1, 40).Select(id => Rider(id, KhanMarket.Move(id * 37 % 360, 200))).ToArray();
+        var city = new FakeCity(Simulation(), new SimulationCity(restaurants, [101]), Lunch, riders);
+        var crossed = new HashSet<int>();
+
+        for (var i = 0; i < 1_080; i++)
+        {
+            foreach (var move in city.Tick(TimeSpan.FromSeconds(10)).OfType<MoveRider>())
+            {
+                if (move.To.DistanceTo(east) <= DriftRadiusMeters + 1)
+                {
+                    crossed.Add(move.RiderId);
+                }
+            }
+        }
+
+        // A quarter of the riders, one restaurant in four, have gone over and stay there.
+        Assert.Equal(Enumerable.Range(1, 40).Where(id => id % 4 == 3), crossed.Order());
+        Assert.All(crossed, id => Assert.InRange(city.Riders[id].Location.DistanceTo(east), 0, DriftRadiusMeters + 1));
+    }
+
+    [Fact]
     public void Orders_come_in_at_the_set_rate_shaped_by_the_hour()
     {
         var options = new SimulatorOptions { OrdersPerMinute = 10 };
@@ -392,6 +424,36 @@ public sealed partial class CitySimulationTests
     }
 
     [Fact]
+    public void An_orders_drop_stays_on_its_restaurants_side_of_the_river()
+    {
+        // A river runs 1.2 km west of the one restaurant on its east side; the two on the west are a ride
+        // away from it, and its own drops, a ride away in any direction, could land across.
+        var east = KhanMarket.Move(90, 4_000);
+        var river = east.Move(270, 1_200).Lng;
+        SimulatedZone[] zones = [Strip(1, KhanMarket.Lng - 0.2, river), Strip(2, river, KhanMarket.Lng + 0.3)];
+        SimulatedRestaurant[] restaurants =
+        [
+            Restaurant(1, "Khan Market", KhanMarket) with { ZoneId = 1 },
+            Restaurant(2, "Lodhi Colony", KhanMarket.Move(90, 2_000)) with { ZoneId = 1 },
+            Restaurant(3, "Laxmi Nagar", east) with { ZoneId = 2 },
+        ];
+        var fake = new FakeCity(Simulation(new SimulatorOptions { OrdersPerMinute = 30 }), new SimulationCity(restaurants, [101], zones), Lunch);
+        for (var i = 0; i < 300; i++)
+        {
+            fake.Tick();
+        }
+
+        var orders = fake.Log.Select(l => l.Action).OfType<PlaceOrder>().Select(o => o.Request).ToList();
+        Assert.InRange(orders.Count(o => o.RestaurantId == 3), 100, 250);
+        Assert.All(orders, order =>
+        {
+            var from = restaurants.Single(r => r.Id == order.RestaurantId);
+            Assert.True(zones.Single(z => z.Id == from.ZoneId).Covers(new GeoPoint(order.Drop.Lat, order.Drop.Lng)));
+            Assert.Equal(order.RestaurantId == 3, order.Drop.Area == "Laxmi Nagar");
+        });
+    }
+
+    [Fact]
     public void The_same_seed_makes_the_same_city_and_another_seed_a_different_one()
     {
         string Run(int seed)
@@ -465,6 +527,10 @@ public sealed partial class CitySimulationTests
 
     private static SimulatedRestaurant Restaurant(int id, string area, GeoPoint at) =>
         new(id, area, at, ["cold-brew", "croissant", "flat-white"]);
+
+    /// <summary>A zone from north to south of the city, between two longitudes.</summary>
+    private static SimulatedZone Strip(int id, double west, double east) =>
+        new(id, [new(28.4, west), new(28.4, east), new(28.8, east), new(28.8, west), new(28.4, west)]);
 
     private static SimulationCity CityOf(params GeoPoint[] restaurants) =>
         new([.. restaurants.Select((at, i) => Restaurant(i + 1, $"Area {i + 1}", at))], [101, 102]);

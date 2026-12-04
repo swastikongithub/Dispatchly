@@ -1,9 +1,11 @@
 using System.Net;
 using Dispatchly.Application;
+using Dispatchly.Application.Abstractions;
 using Dispatchly.Domain.Geo;
 using Dispatchly.Domain.Orders;
 using Dispatchly.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dispatchly.IntegrationTests;
 
@@ -51,6 +53,25 @@ public sealed class ZoneTests(PostgisServer postgis)
         // Nor is anyone else free to take it over.
         await (await app.Dispatcher().PostJsonAsync($"/api/v1/orders/{order.Code}/reassign"))
             .AssertProblemAsync(HttpStatusCode.Conflict, "no_free_rider");
+    }
+
+    [Fact]
+    public async Task The_simulator_knows_which_side_of_the_river_each_restaurant_is_on()
+    {
+        await using var app = await TestApp.StartAsync(postgis, Seed.None);
+        var world = new World(app);
+        var west = await world.RestaurantAsync(Ito);
+        var east = await world.RestaurantAsync(new GeoPoint(28.6304, 77.2773)); // Laxmi Nagar
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var city = await scope.ServiceProvider.GetRequiredService<ISimulationReader>().CityAsync(Ct);
+        var zones = await app.QueryAsync(db => db.Zones.ToDictionaryAsync(z => z.Id, z => z.Name, Ct));
+
+        Assert.Equal("West bank", zones[city.Restaurants.Single(r => r.Id == west.Id).ZoneId!.Value]);
+        Assert.Equal("East bank", zones[city.Restaurants.Single(r => r.Id == east.Id).ZoneId!.Value]);
+        // It has the zones' shapes too, and finds each restaurant in the zone PostGIS does.
+        Assert.Equal(zones.Keys.Order(), city.Zones!.Select(z => z.Id));
+        Assert.All(city.Restaurants, r => Assert.Equal(r.ZoneId, city.Zones!.Single(z => z.Covers(r.Location)).Id));
     }
 
     private static Task<string?> ZoneAsync(TestApp app, GeoPoint at) =>

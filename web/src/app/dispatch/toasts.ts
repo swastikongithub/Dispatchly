@@ -25,9 +25,11 @@ const MAX_VISIBLE = tokens.motion.toast.maxVisible;
     </ol>
   `,
   styles: `
+    /* Placed by the page; moves with what it sits above (the bottom sheet). */
     :host {
       display: block;
       pointer-events: none;
+      transition: bottom var(--duration-panel) var(--ease-standard);
     }
     ol {
       list-style: none;

@@ -15,9 +15,25 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db, ILivePositions 
             .OrderBy(c => c.Id)
             .Select(c => c.Id)
             .ToListAsync(ct);
+        var zones = await db.Database
+            .SqlQueryRaw<RestaurantZone>(
+                """
+                SELECT DISTINCT ON (r.id) r.id AS "RestaurantId", z.id AS "ZoneId"
+                FROM restaurants r JOIN zones z ON ST_Covers(z.boundary, r.location)
+                ORDER BY r.id, z.id
+                """)
+            .ToDictionaryAsync(z => z.RestaurantId, z => z.ZoneId, ct);
         return new SimulationCity(
-            [.. restaurants.Select(r => new SimulatedRestaurant(r.Id, r.Area, r.Location, [.. r.Menu.Select(m => m.Id)]))],
-            customers);
+            [
+                .. restaurants.Select(r => new SimulatedRestaurant(
+                    r.Id,
+                    r.Area,
+                    r.Location,
+                    [.. r.Menu.Select(m => m.Id)],
+                    zones.TryGetValue(r.Id, out var zone) ? zone : null)),
+            ],
+            customers,
+            [.. (await db.Zones.AsNoTracking().OrderBy(z => z.Id).ToListAsync(ct)).Select(z => new SimulatedZone(z.Id, z.Boundary))]);
     }
 
     public async Task<IReadOnlyList<SimulatedRider>> RidersAsync(CancellationToken ct)
@@ -42,5 +58,11 @@ internal sealed class EfSimulationReader(DispatchlyDbContext db, ILivePositions 
                     : null,
                 people.Contains(r.Id))),
         ];
+    }
+
+    private sealed class RestaurantZone
+    {
+        public int RestaurantId { get; init; }
+        public int ZoneId { get; init; }
     }
 }

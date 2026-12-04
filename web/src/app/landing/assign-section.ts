@@ -16,7 +16,6 @@ import type { LngLat } from '../dispatch/route-geometry';
 import { MapView } from '../map/map-view';
 import { tokens } from '../tokens';
 import { ms } from '../ui/motion';
-import { LandingLayout } from './landing-layout';
 import { LandingMotion, REVEAL_S, STAGGER_S } from './landing-motion';
 
 /** Saffron & Smoke in Khan Market (PLAN.md §12), the diagram's restaurant, at the map's centre. */
@@ -208,10 +207,8 @@ const RING_STAGGER_S = ms(tokens.motion.duration.base) / 1000;
     </section>
   `,
   styleUrl: './assign-section.css',
-  host: { '[class.compact]': 'layout.compact()' },
 })
 export class AssignSection {
-  protected readonly layout = inject(LandingLayout);
   protected readonly g = tokens.marker.geometry.landingAssign;
   protected readonly at = AT;
   protected readonly nearest = NEAREST;

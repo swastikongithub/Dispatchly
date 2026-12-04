@@ -16,17 +16,12 @@ export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Once `el`'s entrance has finished; at once if it has none. */
+/**
+ * Once `el`'s entrance has finished: at once if it has none, or if it ended before this was asked
+ * (a prerendered page's can, before the app starts on a slow phone). One cut short counts too.
+ */
 export function entered(el: HTMLElement): Promise<void> {
-  if (!el.getAnimations().length) return Promise.resolve();
-  return new Promise((resolve) => {
-    const end = (event: AnimationEvent) => {
-      if (event.target !== el) return;
-      el.removeEventListener('animationend', end);
-      resolve();
-    };
-    el.addEventListener('animationend', end);
-  });
+  return Promise.allSettled(el.getAnimations().map((a) => a.finished)).then(() => undefined);
 }
 
 /**

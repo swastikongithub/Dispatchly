@@ -101,9 +101,9 @@ export function etaMinutes(estimatedDeliveryAt: string, now: number): number {
   return Math.max(1, Math.ceil((Date.parse(estimatedDeliveryAt) - now) / MINUTE));
 }
 
-/** "8:05 PM", in Delhi. */
+/** "8:05 PM", in Delhi, with a no-break space so "PM" never wraps onto a line of its own. */
 export function clockTime(at: string | number): string {
-  return clock.format(typeof at === 'number' ? at : Date.parse(at));
+  return clock.format(typeof at === 'number' ? at : Date.parse(at)).replace(/\s/, '\u00a0');
 }
 
 /** "0.6 km", "3.1 km", "5 km". */

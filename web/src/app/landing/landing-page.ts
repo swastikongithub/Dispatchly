@@ -57,11 +57,10 @@ const OWN_PAGE: Record<Role, { link: string; label: string }> = {
   providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion, ...provideDemoCustomer()],
   templateUrl: './landing-page.html',
   styleUrls: ['./landing-page.css', './landing-header.css'],
-  host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
+  host: { class: 'theme-dark' },
 })
 export class LandingPage {
   protected readonly store = inject(LandingStore);
-  protected readonly layout = inject(LandingLayout);
   protected readonly links = LINKS;
 
   /** Signed in: the header goes to their own page in place of Sign in and Sign up. */
@@ -74,7 +73,7 @@ export class LandingPage {
   /** Until the strip scrolls into view, every digit reads 0, then each rolls up to its value. */
   private readonly counted = signal(prefersReducedMotion());
   private readonly statsStrip = viewChild.required<ElementRef<HTMLElement>>('strip');
-  private readonly actions = viewChild.required<ElementRef<HTMLElement>>('actions');
+  private readonly frame = viewChild.required('frame', { read: ElementRef });
 
   protected readonly stats = computed(() => {
     const stats = this.store.stats();
@@ -93,20 +92,32 @@ export class LandingPage {
     const order = this.store.tracking.order();
     return order ? ['/track', order.code] : ['/order'];
   });
+  /**
+   * The order as the hero card has it, with the rider's latest distance and street, for the
+   * tracking page to show from its first frame so the ETA morphs across (PLAN.md §6.1).
+   */
+  protected readonly demoState = computed(() => {
+    const tracking = this.store.tracking;
+    const order = tracking.order();
+    if (!order) return undefined;
+    const rider = order.rider && { ...order.rider, street: tracking.street() };
+    return { order: { ...order, rider, remainingMeters: tracking.remaining() } };
+  });
 
   constructor() {
     const motion = inject(LandingMotion);
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      // A finished entrance is dropped: the pitch is then painted at rest, which is when the
-      // browser counts it as drawn (its fade runs off the main thread, out of sight of LCP).
-      host.addEventListener('animationend', ({ target }) => {
-        if (target instanceof HTMLElement) target.classList.remove('rise');
-      });
-      // The city (its data, then the map) and the scroll scenes start once the pitch has risen
-      // in: on a slow phone their work would otherwise hold back the headline.
-      void entered(this.actions().nativeElement).then(() => {
+      // A finished entrance is dropped: the pitch and the frame's still are then painted at
+      // rest, which is when the browser counts them as drawn (their fade runs off the main
+      // thread, out of sight of LCP). Prerendered, it may be over before the app starts.
+      for (const el of host.querySelectorAll<HTMLElement>('.rise')) {
+        void entered(el).then(() => el.classList.remove('rise'));
+      }
+      // The city (its data, then the map) and the scroll scenes start once the pitch and the
+      // frame have risen in: on a slow phone their work would otherwise hold back the headline.
+      void entered(this.frame().nativeElement).then(() => {
         if (destroyRef.destroyed) return;
         this.store.start();
         motion.start();

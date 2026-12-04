@@ -14,7 +14,15 @@ import {
 } from '@angular/core';
 import { LucideListFilter } from '@lucide/angular';
 import { tokens } from '../tokens';
-import { Button, IconButton, Loader, OrderRow, Segmented, type SegmentOption } from '../ui';
+import {
+  Button,
+  IconButton,
+  Loader,
+  OrderRow,
+  Segmented,
+  Skeleton,
+  type SegmentOption,
+} from '../ui';
 import { prefersReducedMotion } from '../ui/motion';
 import { DispatchStore, type QueueEntry } from './dispatch-store';
 import { chipOf, inTab, metaOf, type QueueTab } from './queue';
@@ -36,12 +44,12 @@ const EMPTY: Record<QueueTab, string> = {
  */
 @Component({
   selector: 'app-orders-panel',
-  imports: [Button, IconButton, Loader, OrderRow, Segmented, LucideListFilter],
+  imports: [Button, IconButton, Loader, OrderRow, Segmented, Skeleton, LucideListFilter],
   template: `
     <div class="head">
       <h2 class="title">
         Orders
-        <span class="count" [class.ui-skeleton]="loading()">{{ counts().all }} active</span>
+        <span class="count" [uiSkeleton]="loading()">{{ counts().all }} active</span>
       </h2>
       <button
         type="button"
@@ -53,9 +61,9 @@ const EMPTY: Record<QueueTab, string> = {
         <svg lucideListFilter aria-hidden="true"></svg>
       </button>
     </div>
-    <!-- In the bottom sheet, the peek shows down to the tabs. -->
+    <!-- In the bottom sheet, the peek shows down to the tabs, or to the retry when loading failed. -->
     <ui-segmented
-      uiSheetPeek
+      [attr.uiSheetPeek]="store.failed() ? null : ''"
       class="tabs"
       label="Filter orders"
       [options]="tabs()"
@@ -64,7 +72,7 @@ const EMPTY: Record<QueueTab, string> = {
       (valueChange)="setTab($event)"
     />
     @if (store.failed()) {
-      <p class="notice" role="alert">
+      <p class="notice" role="alert" uiSheetPeek>
         Couldn’t load the orders.
         <button type="button" uiButton="menu" (click)="retry()">Try again</button>
       </p>

@@ -161,5 +161,6 @@ input:-webkit-autofill {
 }
 .rider-note a {
   color: var(--ui-text-primary);
+  text-decoration: underline;
   text-underline-offset: var(--spacing-3);
 }

@@ -10,7 +10,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
 import { tokens } from '../tokens';
-import { LandingLayout } from './landing-layout';
 import { LandingMotion, SCRUB_S } from './landing-motion';
 import { LandingStore } from './landing-store';
 
@@ -112,10 +111,8 @@ const size = (value: string) => value.split('x').map(Number) as [number, number]
     </section>
   `,
   styleUrls: ['./section-head.css', './device-frames.css'],
-  host: { '[class.phones-only]': 'layout.phonesOnly()' },
 })
 export class DeviceFrames {
-  protected readonly layout = inject(LandingLayout);
   protected readonly stroke = tokens.icon.strokeEmphasis;
   private readonly store = inject(LandingStore);
   /** The demo customer's order on its way, or a new one to place when there's none. */
@@ -139,7 +136,9 @@ export class DeviceFrames {
       const travel = parseFloat(getComputedStyle(devices).getPropertyValue('--spacing-40'));
       // Each frame and its caption drift from below their place to above it while the row
       // crosses the screen, in place when it's mid-screen. The start is set, not tweened "from",
-      // so a ScrollTrigger refresh can't put the frames back where they began.
+      // so a ScrollTrigger refresh can't put the frames back where they began. A refresh before
+      // the row has risen in measures it lowered by its reveal, so that offset is taken back out.
+      const lift = () => Number(gsap.getProperty(devices, 'y'));
       const context = gsap.context(() => {
         for (const figure of gsap.utils.toArray<HTMLElement>('[data-depth]', devices)) {
           const y = travel * Number(figure.dataset['depth']);
@@ -149,8 +148,8 @@ export class DeviceFrames {
             ease: 'none',
             scrollTrigger: {
               trigger: devices,
-              start: 'top bottom',
-              end: 'bottom top',
+              start: () => `top-=${lift()} bottom`,
+              end: () => `bottom-=${lift()} top`,
               scrub: SCRUB_S,
             },
           });

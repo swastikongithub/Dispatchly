@@ -21,7 +21,7 @@ import { OrderMap } from '../order/order-map';
 import { rupees, type Address, type Restaurant } from '../order/order-flow';
 import { RestaurantRow } from '../order/restaurant-row';
 import { tokens } from '../tokens';
-import { BottomSheet, Button, IconButton, Loader, Panel } from '../ui';
+import { BottomSheet, Button, IconButton, Loader, Panel, Skeleton } from '../ui';
 import { OrderProgress } from './order-progress';
 
 const SKELETON_ROWS = 6;
@@ -57,11 +57,12 @@ const OWN_PAGE: Record<Role, { link: string; label: string }> = {
     Panel,
     RestaurantRow,
     RouterLink,
+    Skeleton,
   ],
   templateUrl: './home-page.html',
   styleUrls: ['../order/order-page.css', './home-page.css'],
   providers: [...provideDemoCustomer()],
-  host: { class: 'theme-light' },
+  host: { class: 'theme-light', role: 'main' },
 })
 export class HomePage {
   /** Calls carry the demo customer's token: the list is the same for everyone. */

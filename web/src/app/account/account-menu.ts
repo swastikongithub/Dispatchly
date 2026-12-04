@@ -22,7 +22,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BEARER, ApiClient } from '../core/api/api-client';
 import { AuthSession } from '../core/auth/auth-session';
 import { tokens } from '../tokens';
-import { Avatar, IconButton } from '../ui';
+import { Avatar, IconButton, Skeleton, initials } from '../ui';
 import { AccountSettings } from './account-settings';
 import { type Profile } from './phone-form';
 
@@ -47,6 +47,7 @@ const SETTINGS_PAGE = `(max-width: ${parseFloat(tokens.layout.breakpoints.dashbo
     AccountSettings,
     Avatar,
     IconButton,
+    Skeleton,
     LucideChevronLeft,
     LucideChevronRight,
     LucideLogOut,
@@ -121,7 +122,7 @@ const SETTINGS_PAGE = `(max-width: ${parseFloat(tokens.layout.breakpoints.dashbo
                 } @else if (failed()) {
                   <span class="sub">Couldn’t load your details.</span>
                 } @else {
-                  <span class="sub ui-skeleton">name@example.com</span>
+                  <span class="sub" uiSkeleton>name@example.com</span>
                 }
               </span>
             </div>
@@ -254,7 +255,8 @@ export class AccountMenu {
   protected readonly name = computed(() => this.session.current()?.name ?? '');
   protected readonly demo = computed(() => this.session.current()?.demo ?? false);
   protected readonly roleLabel = computed(() => this.session.current()?.role.toLowerCase() ?? '');
-  protected readonly label = computed(() => `Account: ${this.name()}`);
+  /** Starts with the initials the button shows, so saying them works with voice control (WCAG 2.5.3). */
+  protected readonly label = computed(() => `${initials(this.name())}, Account: ${this.name()}`);
   protected readonly dispatcherAccount = computed(
     () => !this.demo() && this.session.current()?.role === 'Dispatcher',
   );

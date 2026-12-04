@@ -82,7 +82,7 @@
           [disabled]="!address()"
           (click)="go('addresses')"
         >
-          <span class="sub" [class.ui-skeleton]="!address()">
+          <span class="sub" [uiSkeleton]="!address()">
             Delivering to {{ address()?.label ?? 'Home' }} ·
             {{ address()?.address ?? 'B-14, Lajpat Nagar II' }}
           </span>
