@@ -22,15 +22,20 @@ p {
   height: var(--spacing-120);
   margin-top: var(--spacing-48);
 }
-/* On a phone it stays at the top of the screen while the stacked steps pass under it. */
-:host(.compact) .ride {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: var(--spacing-104);
-  margin-inline: calc(var(--spacing-page-gutter) * -1);
-  padding: var(--spacing-12) var(--spacing-page-gutter) 0;
-  background: var(--color-light-surface);
+/*
+ * On a phone it stays at the top of the screen while the stacked steps pass under it. ≤ 768 px:
+ * tokens.layout.breakpoints.landingCompact (media queries can't read custom properties).
+ */
+@media (max-width: 768px) {
+  .ride {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: var(--spacing-104);
+    margin-inline: calc(var(--spacing-page-gutter) * -1);
+    padding: var(--spacing-12) var(--spacing-page-gutter) 0;
+    background: var(--color-light-surface);
+  }
 }
 
 .steps {
@@ -41,8 +46,10 @@ p {
   padding: 0;
   list-style: none;
 }
-:host(.compact) .steps {
-  flex-direction: column;
+@media (max-width: 768px) {
+  .steps {
+    flex-direction: column;
+  }
 }
 .step {
   flex: 1 1 var(--spacing-landing-step-flex-basis);

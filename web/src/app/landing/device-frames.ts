@@ -10,7 +10,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { LucideArrowRight } from '@lucide/angular';
 import { tokens } from '../tokens';
-import { LandingLayout } from './landing-layout';
 import { LandingMotion, SCRUB_S } from './landing-motion';
 import { LandingStore } from './landing-store';
 
@@ -112,10 +111,8 @@ const size = (value: string) => value.split('x').map(Number) as [number, number]
     </section>
   `,
   styleUrls: ['./section-head.css', './device-frames.css'],
-  host: { '[class.phones-only]': 'layout.phonesOnly()' },
 })
 export class DeviceFrames {
-  protected readonly layout = inject(LandingLayout);
   protected readonly stroke = tokens.icon.strokeEmphasis;
   private readonly store = inject(LandingStore);
   /** The demo customer's order on its way, or a new one to place when there's none. */

@@ -57,11 +57,10 @@ const OWN_PAGE: Record<Role, { link: string; label: string }> = {
   providers: [LandingStore, TrackingStore, LandingLayout, LandingMotion, ...provideDemoCustomer()],
   templateUrl: './landing-page.html',
   styleUrls: ['./landing-page.css', './landing-header.css'],
-  host: { class: 'theme-dark', '[class.compact]': 'layout.compact()' },
+  host: { class: 'theme-dark' },
 })
 export class LandingPage {
   protected readonly store = inject(LandingStore);
-  protected readonly layout = inject(LandingLayout);
   protected readonly links = LINKS;
 
   /** Signed in: the header goes to their own page in place of Sign in and Sign up. */

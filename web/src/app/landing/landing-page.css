@@ -140,8 +140,11 @@ p {
   justify-items: center;
   padding-inline: var(--spacing-12);
 }
-:host(.compact) .stats ui-stat {
-  flex-basis: 50%;
+/* ≤ 768 px: tokens.layout.breakpoints.landingCompact (media queries can't read custom properties). */
+@media (max-width: 768px) {
+  .stats ui-stat {
+    flex-basis: 50%;
+  }
 }
 /* The live dot leads the line, and stays with it when the note wraps on a phone. */
 .note {

@@ -89,6 +89,9 @@ figcaption {
   color: var(--color-light-text-secondary);
   text-align: center;
 }
-:host(.phones-only) .desktop {
-  display: none;
+/* ≤ 480 px: tokens.layout.breakpoints.landingPhonesOnly (media queries can't read custom properties). */
+@media (max-width: 480px) {
+  .desktop {
+    display: none;
+  }
 }

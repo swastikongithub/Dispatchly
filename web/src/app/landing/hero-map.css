@@ -12,8 +12,11 @@
   text-align: left;
   --inset: var(--spacing-landing-hero-chip-inset);
 }
-:host(.compact) {
-  height: var(--spacing-landing-hero-map-height-compact);
+/* ≤ 768 px: tokens.layout.breakpoints.landingCompact (media queries can't read custom properties). */
+@media (max-width: 768px) {
+  :host {
+    height: var(--spacing-landing-hero-map-height-compact);
+  }
 }
 .map {
   position: absolute;

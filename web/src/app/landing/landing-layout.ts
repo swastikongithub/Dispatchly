@@ -1,19 +1,22 @@
 import { DestroyRef, Injectable, inject, signal, type Signal } from '@angular/core';
 import { tokens } from '../tokens';
 
-const { landingCompact, landingPhonesOnly } = tokens.layout.breakpoints;
+const { landingCompact } = tokens.layout.breakpoints;
 
-/** The landing page's two breakpoints (PLAN.md §5.1, "Responsive"), for its sections. */
+/**
+ * The landing's phone breakpoint (PLAN.md §5.1, "Responsive"), for what its sections draw; their
+ * CSS has the same breakpoints as media queries, so the prerendered page is laid out right.
+ */
 @Injectable()
 export class LandingLayout {
   private readonly destroyRef = inject(DestroyRef);
 
-  /** ≤ 768 px: the shorter hero map without its toast, stats 2 × 2, steps stacked. */
+  /** ≤ 768 px: the hero map without its toast, and the ride's own layout. */
   readonly compact = this.media(`(max-width: ${landingCompact})`);
-  /** ≤ 480 px: only the phone frames among the devices. */
-  readonly phonesOnly = this.media(`(max-width: ${landingPhonesOnly})`);
 
   private media(query: string): Signal<boolean> {
+    // At build time (the prerendered landing), the wide one.
+    if (typeof matchMedia !== 'function') return signal(false).asReadonly();
     const list = matchMedia(query);
     const matches = signal(list.matches);
     const change = (event: MediaQueryListEvent) => matches.set(event.matches);

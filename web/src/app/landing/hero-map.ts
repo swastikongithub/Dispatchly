@@ -104,7 +104,6 @@ const active = (order: OrderDetails | null) =>
       <app-hero-card class="card" />
     }
   `,
-  host: { '[class.compact]': 'layout.compact()' },
   styleUrl: './hero-map.css',
 })
 export class HeroMap {
