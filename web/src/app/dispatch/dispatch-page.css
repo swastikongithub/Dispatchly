@@ -187,8 +187,9 @@ button.live {
 
 /* Narrower than the design (1440 px), the bar can't hold everything on one row. Rather than
    wrapping wherever it runs out, which left Support and the account alone under the brand, the
-   stats take the second row and Support and the account stay at the right end of the first. */
-.overlay.stacked .stats {
+   stats take the second row and Support and the account stay at the right end of the first.
+   Below 1024 px (.compact, further down) they take the second row too. */
+.overlay:is(.stacked, .compact) .stats {
   order: 2;
   flex-basis: 100%;
   margin-left: 0;
@@ -212,11 +213,6 @@ button.live {
 }
 .overlay.compact .support-button {
   order: 1;
-}
-.overlay.compact .stats {
-  order: 2;
-  flex-basis: 100%;
-  margin-left: 0;
 }
 /* Phones: the stats in two rows of two, rather than three and one left on a row alone. */
 .overlay.phone .stats {
