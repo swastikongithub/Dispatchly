@@ -8,7 +8,7 @@ busier at lunch and dinner. Each order goes to the nearest free rider the moment
 Dispatchers watch the whole city, customers follow their rider to the door, and riders confirm
 pickup and delivery from their phone.
 
-**Live: [web-production-9a5d0ada.up.railway.app](https://web-production-9a5d0ada.up.railway.app)**.
+**Live: [dispatchly.space](https://dispatchly.space)**.
 Choose Dispatcher, Customer or Rider on the sign-in page to look around without an account.
 
 ![The dispatcher's dashboard: the order queue, the city live, and one order followed to the door](docs/media/dispatch.gif)
@@ -324,6 +324,11 @@ deployed branch, and it provides the HTTPS domain, so Caddy serves plain HTTP on
 Railway has no start order. A new API deployment takes traffic only once `/health` answers, and
 routes fall back to straight lines while OSRM is still starting. The stack uses about 770 MB of
 memory, which is most of the bill on Railway's Hobby plan.
+
+The domain is added to `web` as a custom domain (`railway domain dispatchly.space --service web
+--port 80`, the same for `www`). At the registrar, the bare domain is an `ALIAS` record and `www` a
+`CNAME` to the targets Railway gives, each with Railway's `_railway-verify` TXT record. Railway
+then issues and renews the certificates.
 
 ## Tests
 
