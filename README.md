@@ -8,6 +8,9 @@ busier at lunch and dinner. Each order goes to the nearest free rider the moment
 Dispatchers watch the whole city, customers follow their rider to the door, and riders confirm
 pickup and delivery from their phone.
 
+**Live: [web-production-9a5d0ada.up.railway.app](https://web-production-9a5d0ada.up.railway.app)**.
+Choose Dispatcher, Customer or Rider on the sign-in page to look around without an account.
+
 ![The dispatcher's dashboard: the order queue, the city live, and one order followed to the door](docs/media/dispatch.gif)
 
 **[The 45 s demo video](docs/media/demo.mp4):** the landing page, the dispatcher's dashboard, a
@@ -302,6 +305,25 @@ stay on, or the city stops moving, and must accept ports 80 and 443. The running
    Caddy gets a certificate from Let's Encrypt for `SITE_ADDRESS` and redirects HTTP to HTTPS.
    Behind a host that already does HTTPS, set `SITE_ADDRESS=:80` instead. To update, `git pull`
    and run the same `up` again.
+
+### On Railway
+
+The live demo runs on [Railway](https://railway.com) in Singapore, the region nearest Delhi: one
+service per container, talking over Railway's private network (`<service>.railway.internal`).
+Railway builds the three code services from this repository and redeploys them on each push to the
+deployed branch, and it provides the HTTPS domain, so Caddy serves plain HTTP on port 80.
+
+| Service | Source                                                | Settings                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db`    | image `postgis/postgis:17-3.5`                        | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA=/var/lib/postgresql/data/pgdata` (a folder inside the volume, which holds `lost+found`). A volume at `/var/lib/postgresql/data`                                                                                                                                                                                                                        |
+| `redis` | image `redis:8.12-alpine`                             | None                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `osrm`  | repo, root directory `tools/osrm`                     | None. Its Dockerfile downloads and builds the road data, so `data/osrm/` isn't needed                                                                                                                                                                                                                                                                                                                               |
+| `api`   | repo, Dockerfile path `src/Dispatchly.Api/Dockerfile` | Health check `/health`. `ConnectionStrings__Dispatchly=Host=db.railway.internal;Database=${{db.POSTGRES_DB}};Username=${{db.POSTGRES_USER}};Password=${{db.POSTGRES_PASSWORD}};Gss Encryption Mode=Disable;Maximum Pool Size=20`, `ConnectionStrings__Redis=redis.railway.internal:6379`, `Routing__OsrmUrl=http://osrm.railway.internal:5000/`, `Jwt__SigningKey`, `Database__Migrate=true`, `Database__Seed=true` |
+| `web`   | repo, root directory `web`                            | `SITE_ADDRESS=:80`, `API_ADDRESS=api.railway.internal:8080`. A Railway domain on port 80                                                                                                                                                                                                                                                                                                                            |
+
+Railway has no start order. A new API deployment takes traffic only once `/health` answers, and
+routes fall back to straight lines while OSRM is still starting. The stack uses about 770 MB of
+memory, which is most of the bill on Railway's Hobby plan.
 
 ## Tests
 
