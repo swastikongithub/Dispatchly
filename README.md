@@ -3,6 +3,98 @@
 Live delivery dispatch and tracking: ASP.NET Core (.NET 10) API, Angular 22 web app,
 PostgreSQL 17 + PostGIS 3.5, Redis and SignalR. The build plan is in [PLAN.md](PLAN.md).
 
+A simulated central Delhi runs all day: about 140 riders on real roads and orders that come in
+busier at lunch and dinner. Each order goes to the nearest free rider the moment it's placed.
+Dispatchers watch the whole city, customers follow their rider to the door, and riders confirm
+pickup and delivery from their phone.
+
+![The dispatcher's dashboard: the order queue, the city live, and one order followed to the door](docs/media/dispatch.gif)
+
+**[The 45 s demo video](docs/media/demo.mp4):** the landing page, the dispatcher's dashboard, a
+customer placing an order, and a rider confirming a pickup.
+
+| A customer orders, and a rider is on it at once          | The rider confirms the pickup                             |
+| -------------------------------------------------------- | --------------------------------------------------------- |
+| ![Placing an order, then tracking](docs/media/order.gif) | ![The rider app's slide to confirm](docs/media/rider.gif) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    web["Angular app<br/>landing · dispatch · tracking · rider"]
+    web -- "HTTPS: the app and REST /api/v1" --> caddy["Caddy<br/>TLS, static files"]
+    web -- "WebSocket: SignalR /hubs/live" --> caddy
+    web -. "map tiles" .-> tiles["OpenFreeMap"]
+    caddy --> api
+    subgraph api["ASP.NET Core API"]
+        rest["REST endpoints"] --> cases["Use cases<br/>assignment, ETA, pickup, delivery"]
+        sim["City simulator<br/>every 2 s"] --> cases
+        retry["Assignment retry<br/>every 5 s"] --> cases
+        tick["Live tick<br/>every 2 s"] --> hub["SignalR hub"]
+    end
+    cases --> db[("PostgreSQL 17 + PostGIS<br/>orders, riders, restaurants, zones")]
+    cases --> osrm["OSRM<br/>Delhi road routes"]
+    cases --> redis[("Redis<br/>latest positions,<br/>SignalR backplane")]
+    tick --> redis
+    hub <--> redis
+    rest -. "place search" .-> photon["Photon"]
+```
+
+The simulator places orders and moves riders only through the same use cases as the apps, so
+everything the demo shows went through the real assignment path. Positions and hub messages go
+through Redis, so several API instances could serve clients; the simulator and the live tick run
+on one.
+
+## Hard problems
+
+**Two orders, one free rider.** Placing an order looks for a rider in the same request, while the
+retry worker and other customers' requests do the same. Each attempt is one transaction
+([AssignmentService](src/Dispatchly.Application/Orders/AssignmentService.cs)): lock the order,
+lock the nearest free rider with `FOR UPDATE SKIP LOCKED`, assign both, record the event, commit,
+and only then publish. A second transaction doesn't wait for the rider the first has locked: it
+skips that row and takes the next nearest. PostgreSQL can't lock rows straight from a KNN scan
+over `geography` ("attempted to lock invisible tuple"), so
+[the query](src/Dispatchly.Infrastructure/Data/EfDispatchStore.cs) finds up to 100 candidates
+first, then locks one and checks its status again. [ConcurrencyTests](tests/Dispatchly.IntegrationTests/ConcurrencyTests.cs)
+fires 50 orders at once at 20 free riders: exactly 20 are assigned, 30 keep searching, and no
+rider has two.
+
+**The nearest rider: PostGIS KNN.** Riders are ordered by `location <-> point` on a GiST index
+over `geography`, within `ST_DWithin` of the restaurant and in its zone, so no rider is sent
+across the Yamuna. An order nobody can take is retried every 5 s, the radius widening with its
+age: 1.5, then 3, then 5 km.
+
+**Real time in 2 s batches.** Sending each position as it comes would be a message per rider per
+fix, for every viewer. Instead a live tick every 2 s
+([LiveBroadcaster](src/Dispatchly.Application/Live/LiveBroadcaster.cs)) sends every rider on shift
+in one `riders:batch` of compact `[id, lat, lng, bearing, status]` arrays with one server time.
+Customers get only their own rider, and ETA and stats messages go out only when something changed.
+The contract is in [docs/realtime.md](docs/realtime.md).
+
+**Markers that glide.** A position every 2 s would make riders hop. The browser
+([rider-motion.ts](web/src/app/dispatch/rider-motion.ts)) keeps each rider's last few positions
+and draws them 2 s behind real time, interpolating on every animation frame. Server times map onto
+the browser's clock by the smallest offset of the last 10 batches. A late update is extrapolated
+for at most 1 s, then the marker holds, and bearings turn the short way round over 300 ms. Riders
+are one MapLibre GeoJSON layer, not DOM elements.
+
+## Measured
+
+With the [k6 scripts](tests/load/) on a laptop (Intel i7-13700HX, 32 GB; Docker Desktop with 24
+CPUs and 15.5 GiB): the production compose stack, a busy demo city (118 of about 140 riders on
+shift, about 98 orders active), and k6 on the same machine. They'll be measured again on the live
+host.
+
+| What                                                    | Result                                                                                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 500 viewers on the live map for 60 s                    | All 500 stayed connected. A batch reached them 24 ms after its server time (median; p95 63 ms, max 98 ms)                         |
+| ... what they received                                  | 15,000 batches of about 124 riders: 26,600 rider positions a second, 1.1 MB/s in all                                              |
+| ... and what it cost                                    | The API peaked at half a CPU core and 272 MiB, Caddy at 82 MiB                                                                    |
+| 200 orders at the same moment                           | None failed, p95 439 ms. 56 found a free rider at once and 144 kept searching. No rider got two orders; at most 21 DB connections |
+| Then 10 orders a second for 60 s                        | p95 34 ms, p99 62 ms (every free rider was taken by then, so these were answered "searching")                                     |
+| 50 concurrent orders, 20 free riders (ConcurrencyTests) | 20 assigned, 30 searching, no rider shared                                                                                        |
+| Whole stack at rest                                     | About 540 MiB of memory                                                                                                           |
+
 ## Local development
 
 Prerequisites: .NET 10 SDK, Node 24, Docker.
@@ -179,6 +271,38 @@ Set them in `appsettings.Development.json`, with user-secrets, or as environment
 (`Simulator__SpeedMultiplier=10`). The simulator never writes to the database itself, so orders
 it places stay there like any other.
 
+## Deploy
+
+`docker-compose.prod.yml` runs the whole stack on one Docker host (PLAN.md §9): the API with its
+simulator, the web app behind Caddy, PostgreSQL + PostGIS, Redis and OSRM. Each is restarted if
+it stops, and the API applies migrations and seeds the demo city on its first start. The host must
+stay on, or the city stops moving, and must accept ports 80 and 443. The running stack uses about
+550 MB of memory with a busy city.
+
+1. Install Docker and Node on the server, clone the repo, and build the road data (or copy
+   `data/osrm/` from a machine that has it):
+
+   ```bash
+   node tools/prepare-osrm.mjs
+   ```
+
+2. **Settings.** `cp .env.example .env`, then set `POSTGRES_PASSWORD` (letters and digits),
+   `JWT_SIGNING_KEY` (`openssl rand -hex 32`) and `SITE_ADDRESS`: the server's public name. With
+   no domain, use its IP address as an [sslip.io](https://sslip.io) name, e.g. `203-0-113-7.sslip.io`
+   for 203.0.113.7. The dispatcher account and Google sign-in are optional; for Google, add
+   `https://<SITE_ADDRESS>` to the OAuth client's JavaScript origins.
+
+3. **Start.**
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+   curl https://<SITE_ADDRESS>/health
+   ```
+
+   Caddy gets a certificate from Let's Encrypt for `SITE_ADDRESS` and redirects HTTP to HTTPS.
+   Behind a host that already does HTTPS, set `SITE_ADDRESS=:80` instead. To update, `git pull`
+   and run the same `up` again.
+
 ## Tests
 
 ```bash
@@ -199,3 +323,20 @@ New migrations: `dotnet tool restore`, then
 `dotnet ef migrations add <Name> --project src/Dispatchly.Infrastructure`.
 
 Stop the containers with `docker compose down` (add `--volumes` to delete the database).
+
+**Load tests** ([k6](https://k6.io), in `tests/load/`). Run them against a throwaway copy of the
+production stack, not the live demo: `orders.js` places real orders. For a local copy, set
+`SITE_ADDRESS=:80` in its `.env` and use `BASE_URL=http://localhost`:
+
+```bash
+# VIEWERS clients watch the live map for HOLD seconds: positions delivered and batch lag
+k6 run -e BASE_URL=http://localhost -e VIEWERS=500 -e HOLD=60 tests/load/live.js
+# BURST orders at once, then RATE orders a second for DURATION seconds
+k6 run -e BASE_URL=http://localhost -e RATE=10 -e DURATION=60 -e BURST=200 tests/load/orders.js
+# Afterwards: riders with more than one order. Must print no rows
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < tests/load/double-assignments.sql
+```
+
+**Demo video.** `npm run demo -- <url>` (in `web/`) records `docs/media/demo.mp4` and the GIFs
+from a running stack, with ffmpeg in Docker. The script's header says how to get the city busy
+first.
